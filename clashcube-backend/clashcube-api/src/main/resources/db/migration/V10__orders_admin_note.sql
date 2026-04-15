@@ -1,0 +1,2 @@
+ALTER TABLE orders
+  ADD COLUMN admin_note VARCHAR(512) NULL;

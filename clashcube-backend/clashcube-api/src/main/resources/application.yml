@@ -1,0 +1,31 @@
+server:
+  # 8080 被占用时：export SERVER_PORT=8081 或启用 profile `altport`
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: clashcube-api
+  profiles:
+    default: nodb
+
+app:
+  ship:
+    token: ${APP_SHIP_TOKEN:dev-ship-token}
+  admin:
+    jwt:
+      secret: ${APP_ADMIN_JWT_SECRET:dev-admin-secret-change-me-please-dev-admin-secret-change-me-please}
+      issuer: ${APP_ADMIN_JWT_ISSUER:clashcube-admin}
+      ttl-seconds: ${APP_ADMIN_JWT_TTL_SECONDS:86400}
+    bootstrap-token: ${APP_ADMIN_BOOTSTRAP_TOKEN:dev-admin-bootstrap-token}
+  jwt:
+    # For dev only. Override with env: APP_JWT_SECRET
+    secret: ${APP_JWT_SECRET:dev-secret-change-me-please-dev-secret-change-me-please}
+    issuer: ${APP_JWT_ISSUER:clashcube}
+    ttl-seconds: ${APP_JWT_TTL_SECONDS:604800}
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui
+

@@ -1,0 +1,44 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: openclaw-backend
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/openclaw_backend?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+    username: root
+    password: ${MYSQL_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+
+backend:
+  jwt:
+    secret: replace-this-jwt-secret-please-replace-this~~
+    expire-seconds: 604800
+  security:
+    aes-key: replace-aes-key1
+  redis:
+    topics:
+      downlink: iot:downlink
+      uplink: iot:uplink
+      status-event: iot:status_event
+  media:
+    public-base-url: ${OSS_PUBLIC_BASE_URL:https://clawos-1418965244.cos.ap-chengdu.myqcloud.com}
+    bucket: ${OSS_BUCKET:clawos-1418965244}
+    region: ${OSS_REGION:ap-chengdu}
+    secret-id: ${OSS_SECRET_ID:replace-me-oss-secret-id}
+    secret-key: ${OSS_SECRET_KEY:replace-me-oss-secret-key}
+    device-upload-token: ${MEDIA_DEVICE_UPLOAD_TOKEN:123456}
+    upload-expire-seconds: ${MEDIA_UPLOAD_EXPIRE_SECONDS:900}
+  remote-command:
+    dispatch-mode: ${REMOTE_COMMAND_DISPATCH_MODE:gateway_http}
+    gateway-http-base-url: ${REMOTE_COMMAND_GATEWAY_HTTP_BASE_URL:http://43.156.161.7:6324}

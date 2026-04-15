@@ -1,0 +1,5 @@
+{
+  "name": "ClawOS Settings & Device Manager",
+  "description": "A comprehensive settings and device management application for the ClawOS ecosystem, featuring firmware updates, security tips, and network configuration.",
+  "requestFramePermissions": []
+}

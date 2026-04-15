@@ -1,0 +1,35 @@
+{
+  "version": "1",
+  "prompt": "template",
+  "title": "服务协议和隐私政策",
+  "message": "　　请你务必审慎阅读、充分理解「服务协议」和「隐私政策」各条款。为向你提供服务，我们可能需要收集设备标识、操作日志等信息用于分析与改进应用。<br/>　　我们的产品基于 DCloud uni-app 开发，运行期间将按《DCloud App 引擎隐私政策》处理相关信息。你可阅读<a href=\"https://dcloud.io/license/appprivacy.html\">《DCloud App 引擎隐私政策》</a>；应用自身用户条款与隐私说明请以你实际部署的页面为准（可在上线前替换为正式链接）。<br/>　　点击「同意并接受」即表示你理解并同意上述说明。",
+  "buttonAccept": "同意并接受",
+  "buttonRefuse": "暂不同意",
+  "hrefLoader": "system",
+  "backToExit": "false",
+  "second": {
+    "title": "确认提示",
+    "message": "　　进入应用前需先同意隐私政策说明，否则将退出应用。",
+    "buttonAccept": "同意并继续",
+    "buttonRefuse": "退出应用"
+  },
+  "disagreeMode": {
+    "support": false,
+    "loadNativePlugins": false,
+    "visitorEntry": false,
+    "showAlways": false
+  },
+  "styles": {
+    "backgroundColor": "#FFFFFF",
+    "borderRadius": "8px",
+    "title": {
+      "color": "#111111"
+    },
+    "buttonAccept": {
+      "color": "#0056D2"
+    },
+    "buttonRefuse": {
+      "color": "#666666"
+    }
+  }
+}

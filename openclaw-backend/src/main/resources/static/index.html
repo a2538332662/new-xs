@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>OpenClaw MVP 联调面板</title>
+  <style>
+    :root {
+      --bg: #f7f9fc;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --primary: #0f766e;
+      --danger: #b91c1c;
+    }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    h1 { margin: 0 0 12px; font-size: 22px; }
+    .hint { color: var(--muted); margin: 0 0 16px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .card h2 { margin: 0 0 8px; font-size: 16px; }
+    label { display: block; color: var(--muted); font-size: 12px; margin-top: 8px; }
+    input, textarea, select {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { min-height: 80px; resize: vertical; }
+    input[type="file"] { padding: 6px; background: #fff; }
+    .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .thumb {
+      margin-top: 8px;
+      max-width: 100%;
+      max-height: 220px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      display: none;
+    }
+    button {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: #fff;
+      cursor: pointer;
+    }
+    button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    pre {
+      margin: 8px 0 0;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #0b1020;
+      color: #d1d5db;
+      min-height: 80px;
+      max-height: 260px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <h1>OpenClaw MVP 联调面板</h1>
+  <p class="hint">覆盖登录、设备管理、账号能力、聊天发送、SSE回推。默认同源请求；若从文件直接打开则回退到 43.156.161.7:8080。</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>基础设置</h2>
+      <label>API Base URL</label>
+      <input id="apiBase" value="">
+      <label>JWT Token</label>
+      <textarea id="token" placeholder="登录后自动填充"></textarea>
+      <div class="row">
+        <button onclick="saveToken()">保存 Token</button>
+        <button onclick="callMe()">调用 /api/auth/me</button>
+      </div>
+      <pre id="baseOut"></pre>
+    </section>
+
+    <section class="card">
+      <h2>登录</h2>
+      <label>openId</label>
+      <input id="openId" placeholder="qa-openid-001">
+      <label>nickname</label>
+      <input id="nickname" placeholder="qa">
+      <label>avatarUrl</label>
+      <input id="avatarUrl" placeholder="https://example.com/a.png">
+      <div class="row">
+        <button class="primary" onclick="login()">登录</button>
+      </div>
+      <pre id="loginOut"></pre>
+    </section>
+
+    <section class="card">
+      <h2>设备管理</h2>
+      <label>deviceUuid</label>
+      <input id="deviceUuid" placeholder="00:16:96:ee:70:22">
+      <label>deviceName</label>
+      <input id="deviceName" placeholder="e2e-device">
+      <div class="row">
+        <button onclick="bindDevice()">绑定</button>
+        <button onclick="unbindDevice()">解绑</button>
+        <button onclick="listDevices()">列表</button>
+        <button onclick="deviceDetail()">详情</button>
+      </div>
+      <pre id="deviceOut"></pre>
+    </section>
+
+    <section class="card">
+      <h2>账号能力</h2>
+      <p class="hint">未开通时聊天会被后端前置拦截；测试期可用 mock 开通写入固定配置并同步到已绑定设备。</p>
+      <label>mockApiKey</label>
+      <input id="mockApiKey" placeholder="sk-4EKeMnVbJZ6knFoY5DsNcJyxkW4jMFTvFd9hBbZocLgIFLzr">
+      <label>mockGatewayToken</label>
+      <input id="mockGatewayToken" placeholder="123456">
+      <label>mockLlmModel</label>
+      <input id="mockLlmModel" placeholder="moonshot/kimi-k2.5">
+      <label>mockChatModel</label>
+      <input id="mockChatModel" placeholder="可空，默认复用 mockLlmModel">
+      <label>mockImageModel</label>
+      <input id="mockImageModel" placeholder="例如 minimax/MiniMax-VL-01">
+      <label>mockImageGenerationModel</label>
+      <input id="mockImageGenerationModel" placeholder="例如 minimax/image-01">
+      <label>mockVideoGenerationModel</label>
+      <input id="mockVideoGenerationModel" placeholder="例如 provider/video-model">
+      <label>mockProviderBaseUrl</label>
+      <input id="mockProviderBaseUrl" placeholder="https://api.moonshot.cn/v1">
+      <label>mockProviderApiType</label>
+      <input id="mockProviderApiType" placeholder="openai-completions 或 anthropic-messages">
+      <label>mockProviderApiKey</label>
+      <input id="mockProviderApiKey" placeholder="可空，默认复用 mockApiKey">
+      <label>mockProviderApiKeyEnv</label>
+      <input id="mockProviderApiKeyEnv" placeholder="可空，默认 VORTEX_OPENAI_API_KEY">
+      <div class="row">
+        <button onclick="getCapability()">查询能力</button>
+        <button class="primary" onclick="activateMockKey()">Mock 开通</button>
+      </div>
+      <pre id="capabilityOut"></pre>
+    </section>
+
+    <section class="card">
+      <h2>算力漩涡 API 下发</h2>
+      <p class="hint">按算力漩涡 Custom Provider 教程联调。你只需要重点填写 3 项：算力漩涡密钥、设备 gateway token、模型 ID。其余默认值已经按当前后端联调链路收敛。</p>
+      <label>vortexApiKey（必填，算力漩涡 sk- 密钥）</label>
+      <input id="vortexApiKey" placeholder="sk-xxxxxxxxxxxxxxxx">
+      <label>vortexGatewayToken（必填，设备实际网关 token）</label>
+      <input id="vortexGatewayToken" placeholder="填写设备当前使用的 gateway token">
+      <label>vortexLlmModel（必填，算力漩涡模型 ID）</label>
+      <input id="vortexLlmModel" placeholder="填写你在算力漩涡里创建的精确模型 ID">
+      <label>vortexImageModel</label>
+      <input id="vortexImageModel" placeholder="可空，只有图像理解需要时再填">
+      <label>vortexImageGenerationModel</label>
+      <input id="vortexImageGenerationModel" placeholder="可空，只有文生图需要时再填">
+      <label>vortexVideoGenerationModel</label>
+      <input id="vortexVideoGenerationModel" placeholder="可空，只有视频生成需要时再填">
+      <label>vortexProviderBaseUrl（默认官方地址）</label>
+      <input id="vortexProviderBaseUrl" placeholder="https://vortexaiapi.com/v1">
+      <label>vortexProviderApiType（推荐保持默认）</label>
+      <select id="vortexProviderApiType">
+        <option value="openai-completions">openai-completions（推荐）</option>
+        <option value="unknown">unknown（预留自动探测语义）</option>
+      </select>
+      <label>vortexProviderApiKey（可空，默认复用 vortexApiKey）</label>
+      <input id="vortexProviderApiKey" placeholder="留空时自动复用上面的 vortexApiKey">
+      <label>vortexProviderApiKeyEnv（通常不用改）</label>
+      <input id="vortexProviderApiKeyEnv" placeholder="VORTEX_OPENAI_API_KEY">
+      <label>rollbackReason</label>
+      <input id="rollbackReason" placeholder="可空，例如 本地联调回退">
+      <div class="row">
+        <button onclick="queryDeviceConfig()">查设备配置</button>
+        <button onclick="queryNativeStatus()">查 Native 状态</button>
+        <button class="primary" onclick="saveVortexCapability()">保存账号能力</button>
+        <button class="primary" onclick="applyNativeConfig()">手动 Apply</button>
+        <button class="danger" onclick="rollbackNativeConfig()">回退到 ENV_ONLY</button>
+      </div>
+      <pre id="nativeOut"></pre>
+    </section>
+
+    <section class="card">
+      <h2>聊天 + SSE</h2>
+      <label>sessionId</label>
+      <input id="sessionId" placeholder="先获取设备会话" readonly>
+      <label>参考图上传</label>
+      <input id="referenceFile" type="file" accept="image/*">
+      <div class="row">
+        <button onclick="uploadReferenceImage()">上传参考图</button>
+        <button onclick="clearReferenceImage()">清空参考图</button>
+      </div>
+      <label>referenceMediaId</label>
+      <input id="referenceMediaId" placeholder="上传后自动回填">
+      <label>referencePreviewUrl</label>
+      <input id="referencePreviewUrl" placeholder="上传后自动回填">
+      <img id="referencePreview" class="thumb" alt="reference preview">
+      <label>text</label>
+      <textarea id="chatText" placeholder="请参考这张图生成一张类似风格的新图"></textarea>
+      <div class="row">
+        <button onclick="getChatSession()">获取会话</button>
+        <button class="primary" onclick="sendChat()">发送消息</button>
+        <button onclick="startStream()">开始SSE</button>
+        <button class="danger" onclick="stopStream()">停止SSE</button>
+      </div>
+      <pre id="chatOut"></pre>
+    </section>
+
+    <section class="card">
+      <h2>通用日志</h2>
+      <div class="row">
+        <button onclick="clearLog()">清空日志</button>
+      </div>
+      <pre id="logOut"></pre>
+    </section>
+  </div>
+
+  <script>
+    const REMOTE_API_BASE = "http://43.156.161.7:8080";
+    const DEFAULT_OPEN_ID = "qa-openid-001";
+    const DEFAULT_NICKNAME = "qa";
+    const DEFAULT_DEVICE_UUID = "00:16:96:ee:70:22";
+    const DEFAULT_DEVICE_NAME = "e2e-device";
+    const DEFAULT_MOCK_API_KEY = "sk-4EKeMnVbJZ6knFoY5DsNcJyxkW4jMFTvFd9hBbZocLgIFLzr";
+    const DEFAULT_GATEWAY_TOKEN = "123456";
+    const DEFAULT_MODEL = "moonshot/kimi-k2.5";
+    const DEFAULT_PROVIDER_BASE_URL = "https://vortexaiapi.com/v1";
+    const DEFAULT_PROVIDER_API_KEY_ENV = "VORTEX_OPENAI_API_KEY";
+    const DEFAULT_PROVIDER_API_TYPE = "openai-completions";
+    const DEFAULT_CHAT_TEXT = "请参考这张图生成一张类似风格的新图";
+
+    const state = {
+      streamAbortController: null,
+      activeRequestMsgId: "",
+      lastReplyText: "",
+      referenceMediaId: "",
+      referencePreviewUrl: "",
+      nativeStatusPollTimer: null,
+      nativeStatusPollCount: 0
+    };
+
+    const byId = (id) => document.getElementById(id);
+
+    function normalizeApiBase(input) {
+      const value = (input || "").trim();
+      if (!value) {
+        return "";
+      }
+      try {
+        const withScheme = /^https?:\/\//i.test(value) ? value : `http://${value}`;
+        const parsed = new URL(withScheme);
+        return `${parsed.protocol}//${parsed.host}`;
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function resolveDefaultApiBase() {
+      if ((window.location.protocol === "http:" || window.location.protocol === "https:")
+        && window.location.port === "8080") {
+        return window.location.origin;
+      }
+      return REMOTE_API_BASE;
+    }
+
+    function init() {
+      byId("apiBase").value = resolveDefaultApiBase();
+      byId("token").value = localStorage.getItem("mvp_token") || "";
+      byId("openId").value = localStorage.getItem("mvp_open_id") || DEFAULT_OPEN_ID;
+      byId("nickname").value = DEFAULT_NICKNAME;
+      byId("deviceUuid").value = DEFAULT_DEVICE_UUID;
+      byId("deviceName").value = DEFAULT_DEVICE_NAME;
+      byId("mockApiKey").value = DEFAULT_MOCK_API_KEY;
+      byId("mockGatewayToken").value = DEFAULT_GATEWAY_TOKEN;
+      byId("mockLlmModel").value = DEFAULT_MODEL;
+      byId("mockChatModel").value = DEFAULT_MODEL;
+      byId("mockImageModel").value = "";
+      byId("mockImageGenerationModel").value = "";
+      byId("mockVideoGenerationModel").value = "";
+      byId("mockProviderBaseUrl").value = DEFAULT_PROVIDER_BASE_URL;
+      byId("mockProviderApiKey").value = DEFAULT_MOCK_API_KEY;
+      byId("mockProviderApiKeyEnv").value = DEFAULT_PROVIDER_API_KEY_ENV;
+      byId("mockProviderApiType").value = DEFAULT_PROVIDER_API_TYPE;
+      byId("vortexApiKey").value = "";
+      byId("vortexGatewayToken").value = "";
+      byId("vortexLlmModel").value = "";
+      byId("vortexImageModel").value = "";
+      byId("vortexImageGenerationModel").value = "";
+      byId("vortexVideoGenerationModel").value = "";
+      byId("vortexProviderBaseUrl").value = DEFAULT_PROVIDER_BASE_URL;
+      byId("vortexProviderApiType").value = DEFAULT_PROVIDER_API_TYPE;
+      byId("vortexProviderApiKey").value = "";
+      byId("vortexProviderApiKeyEnv").value = DEFAULT_PROVIDER_API_KEY_ENV;
+      byId("rollbackReason").value = "本地联调手动回退";
+      byId("chatText").value = DEFAULT_CHAT_TEXT;
+      renderReferencePreview();
+    }
+
+    function now() {
+      return new Date().toISOString().replace("T", " ").slice(0, 19);
+    }
+
+    function pretty(value) {
+      try {
+        return typeof value === "string" ? value : JSON.stringify(value, null, 2);
+      } catch (_) {
+        return String(value);
+      }
+    }
+
+    function appendLog(msg) {
+      const el = byId("logOut");
+      el.textContent += `[${now()}] ${msg}\n`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function setOut(id, value) {
+      byId(id).textContent = pretty(value);
+    }
+
+    function setIfPresent(id, value) {
+      if (value !== undefined && value !== null) {
+        byId(id).value = value;
+      }
+    }
+
+    function saveToken() {
+      localStorage.setItem("mvp_token", byId("token").value.trim());
+      const normalizedBase = normalizeApiBase(byId("apiBase").value) || resolveDefaultApiBase();
+      byId("apiBase").value = normalizedBase;
+      localStorage.setItem("mvp_api_base", normalizedBase);
+      appendLog("已保存 token 和 apiBase");
+    }
+
+    function getApiBase() {
+      return normalizeApiBase(byId("apiBase").value) || resolveDefaultApiBase();
+    }
+
+    function getToken() {
+      return byId("token").value.trim();
+    }
+
+    async function api(path, options = {}) {
+      const {
+        method = "GET",
+        body = null,
+        auth = true,
+        accept = "application/json"
+      } = options;
+      const headers = { "Accept": accept };
+      if (body !== null) {
+        headers["Content-Type"] = "application/json";
+      }
+      if (auth) {
+        const token = getToken();
+        if (!token) {
+          throw new Error("请先登录或手动填写 token");
+        }
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+      const resp = await fetch(`${getApiBase()}${path}`, {
+        method,
+        headers,
+        body: body === null ? null : JSON.stringify(body)
+      });
+      const text = await resp.text();
+      let data;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch (_) {
+        data = text;
+      }
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}: ${pretty(data)}`);
+      }
+      if (data && typeof data === "object" && "code" in data && data.code !== 200) {
+        const machine = data.errorCode ? ` [${data.errorCode}]` : "";
+        throw new Error(`${data.message || "请求失败"}${machine}`);
+      }
+      return data;
+    }
+
+    async function login() {
+      try {
+        const payload = {
+          openId: byId("openId").value.trim(),
+          nickname: byId("nickname").value.trim() || null,
+          avatarUrl: byId("avatarUrl").value.trim() || null
+        };
+        localStorage.setItem("mvp_open_id", payload.openId);
+        const res = await api("/api/auth/login", { method: "POST", body: payload, auth: false });
+        setOut("loginOut", res);
+        if (res && res.data && res.data.token) {
+          byId("token").value = res.data.token;
+          saveToken();
+          appendLog("登录成功，token 已回填");
+        }
+      } catch (e) {
+        setOut("loginOut", { error: e.message });
+      }
+    }
+
+    async function callMe() {
+      try {
+        const res = await api("/api/auth/me");
+        setOut("baseOut", res);
+      } catch (e) {
+        setOut("baseOut", { error: e.message });
+      }
+    }
+
+    function currentDeviceUuid() {
+      const v = byId("deviceUuid").value.trim();
+      if (!v) {
+        throw new Error("deviceUuid 不能为空");
+      }
+      return v;
+    }
+
+    async function bindDevice() {
+      try {
+        const res = await api("/api/device/bind", {
+          method: "POST",
+          body: {
+            deviceUuid: currentDeviceUuid(),
+            deviceName: byId("deviceName").value.trim() || null
+          }
+        });
+        setOut("deviceOut", res);
+      } catch (e) {
+        setOut("deviceOut", { error: e.message });
+      }
+    }
+
+    async function unbindDevice() {
+      try {
+        const res = await api("/api/device/unbind", {
+          method: "POST",
+          body: { deviceUuid: currentDeviceUuid() }
+        });
+        setOut("deviceOut", res);
+      } catch (e) {
+        setOut("deviceOut", { error: e.message });
+      }
+    }
+
+    async function listDevices() {
+      try {
+        const res = await api("/api/device/list");
+        setOut("deviceOut", res);
+      } catch (e) {
+        setOut("deviceOut", { error: e.message });
+      }
+    }
+
+    async function deviceDetail() {
+      try {
+        const res = await api(`/api/device/${encodeURIComponent(currentDeviceUuid())}/detail`);
+        setOut("deviceOut", res);
+      } catch (e) {
+        setOut("deviceOut", { error: e.message });
+      }
+    }
+
+    async function getCapability() {
+      try {
+        const res = await api("/api/account/capability");
+        setOut("capabilityOut", res);
+      } catch (e) {
+        setOut("capabilityOut", { error: e.message });
+      }
+    }
+
+    async function activateMockKey() {
+      try {
+        const res = await api("/api/account/mock/activate-key", {
+          method: "POST",
+          body: {
+            apiKey: byId("mockApiKey").value.trim(),
+            gatewayToken: byId("mockGatewayToken").value.trim(),
+            llmModel: byId("mockLlmModel").value.trim(),
+            chatModel: byId("mockChatModel").value.trim() || null,
+            imageModel: byId("mockImageModel").value.trim() || null,
+            imageGenerationModel: byId("mockImageGenerationModel").value.trim() || null,
+            videoGenerationModel: byId("mockVideoGenerationModel").value.trim() || null,
+            providerBaseUrl: byId("mockProviderBaseUrl").value.trim() || null,
+            providerApiType: byId("mockProviderApiType").value.trim() || null,
+            providerApiKey: byId("mockProviderApiKey").value.trim() || null,
+            providerApiKeyEnv: byId("mockProviderApiKeyEnv").value.trim() || null
+          }
+        });
+        setOut("capabilityOut", res);
+        appendLog("mock 开通已提交，若设备在线将立即下发配置");
+      } catch (e) {
+        setOut("capabilityOut", { error: e.message });
+      }
+    }
+
+    function buildVortexCapabilityPayload() {
+      const apiKey = byId("vortexApiKey").value.trim();
+      const providerApiKey = byId("vortexProviderApiKey").value.trim();
+      return {
+        apiKey,
+        gatewayToken: byId("vortexGatewayToken").value.trim(),
+        llmModel: byId("vortexLlmModel").value.trim(),
+        chatModel: byId("vortexLlmModel").value.trim() || null,
+        imageModel: byId("vortexImageModel").value.trim() || null,
+        imageGenerationModel: byId("vortexImageGenerationModel").value.trim() || null,
+        videoGenerationModel: byId("vortexVideoGenerationModel").value.trim() || null,
+        providerBaseUrl: byId("vortexProviderBaseUrl").value.trim() || DEFAULT_PROVIDER_BASE_URL,
+        providerApiType: byId("vortexProviderApiType").value.trim() || DEFAULT_PROVIDER_API_TYPE,
+        providerApiKey: providerApiKey || apiKey,
+        providerApiKeyEnv: byId("vortexProviderApiKeyEnv").value.trim() || DEFAULT_PROVIDER_API_KEY_ENV
+      };
+    }
+
+    function fillVortexFormFromConfig(config) {
+      if (!config) {
+        return;
+      }
+      setIfPresent("vortexLlmModel", config.llmModel || "");
+      setIfPresent("vortexImageModel", config.imageModel || "");
+      setIfPresent("vortexImageGenerationModel", config.imageGenerationModel || "");
+      setIfPresent("vortexVideoGenerationModel", config.videoGenerationModel || "");
+      setIfPresent("vortexProviderBaseUrl", config.providerBaseUrl || "");
+      setIfPresent("vortexProviderApiType", config.providerApiType || "");
+      setIfPresent("vortexProviderApiKeyEnv", config.providerApiKeyEnv || DEFAULT_PROVIDER_API_KEY_ENV);
+    }
+
+    function clearNativeStatusPoll() {
+      if (state.nativeStatusPollTimer) {
+        clearTimeout(state.nativeStatusPollTimer);
+        state.nativeStatusPollTimer = null;
+      }
+      state.nativeStatusPollCount = 0;
+    }
+
+    function shouldContinueNativePoll(status) {
+      const nativeStatus = status && status.nativeApplyStatus;
+      return nativeStatus === "PENDING" || nativeStatus === "WRITING" || nativeStatus === "RESTARTING";
+    }
+
+    async function pollNativeStatus(label = "native 轮询") {
+      clearNativeStatusPoll();
+      const maxAttempts = 12;
+      const delayMs = 2500;
+
+      async function tick() {
+        try {
+          const res = await api(`/api/device/${encodeURIComponent(currentDeviceUuid())}/native-config/status`);
+          setOut("nativeOut", res);
+          const status = res && res.data;
+          if (!shouldContinueNativePoll(status)) {
+            appendLog(`${label}结束: ${status ? status.nativeApplyStatus : "unknown"}`);
+            clearNativeStatusPoll();
+            return;
+          }
+          state.nativeStatusPollCount += 1;
+          if (state.nativeStatusPollCount >= maxAttempts) {
+            appendLog(`${label}达到最大轮询次数，请手动刷新状态`);
+            clearNativeStatusPoll();
+            return;
+          }
+          state.nativeStatusPollTimer = setTimeout(tick, delayMs);
+        } catch (e) {
+          appendLog(`${label}失败: ${e.message}`);
+          clearNativeStatusPoll();
+        }
+      }
+
+      state.nativeStatusPollTimer = setTimeout(tick, delayMs);
+    }
+
+    async function saveVortexCapability() {
+      try {
+        const payload = buildVortexCapabilityPayload();
+        if (!payload.apiKey) {
+          throw new Error("vortexApiKey 不能为空");
+        }
+        if (!payload.gatewayToken) {
+          throw new Error("vortexGatewayToken 不能为空");
+        }
+        if (!payload.llmModel) {
+          throw new Error("vortexLlmModel 不能为空");
+        }
+        const res = await api("/api/account/mock/activate-key", {
+          method: "POST",
+          body: payload
+        });
+        setOut("nativeOut", res);
+        setOut("capabilityOut", res);
+        await queryDeviceConfig({ silentLog: true });
+        appendLog(`算力漩涡账号能力已保存，并已同步到已绑定设备: ${currentDeviceUuid()}`);
+      } catch (e) {
+        setOut("nativeOut", { error: e.message });
+        appendLog(`保存算力漩涡账号能力失败: ${e.message}`);
+      }
+    }
+
+    async function queryDeviceConfig(options = {}) {
+      try {
+        const res = await api(`/api/device/config/${encodeURIComponent(currentDeviceUuid())}`);
+        setOut("nativeOut", res);
+        fillVortexFormFromConfig(res && res.data);
+        if (!options.silentLog) {
+          appendLog(`已查询设备配置并回填表单: ${currentDeviceUuid()}`);
+        }
+        return res;
+      } catch (e) {
+        setOut("nativeOut", { error: e.message });
+        if (!options.silentLog) {
+          appendLog(`查询设备配置失败: ${e.message}`);
+        }
+        throw e;
+      }
+    }
+
+    async function queryNativeStatus() {
+      try {
+        const res = await api(`/api/device/${encodeURIComponent(currentDeviceUuid())}/native-config/status`);
+        setOut("nativeOut", res);
+        appendLog(`已查询 native 状态: ${currentDeviceUuid()}`);
+      } catch (e) {
+        setOut("nativeOut", { error: e.message });
+        appendLog(`查询 native 状态失败: ${e.message}`);
+      }
+    }
+
+    async function applyNativeConfig() {
+      try {
+        const res = await api(`/api/device/${encodeURIComponent(currentDeviceUuid())}/native-config/apply?force=false`, {
+          method: "POST"
+        });
+        setOut("nativeOut", res);
+        appendLog(`已提交 native apply: ${currentDeviceUuid()}`);
+        if (shouldContinueNativePoll(res && res.data)) {
+          pollNativeStatus("native apply 轮询");
+        }
+      } catch (e) {
+        setOut("nativeOut", { error: e.message });
+        appendLog(`native apply 失败: ${e.message}`);
+      }
+    }
+
+    async function rollbackNativeConfig() {
+      try {
+        const reason = byId("rollbackReason").value.trim();
+        const query = reason ? `?reason=${encodeURIComponent(reason)}` : "";
+        const res = await api(`/api/device/${encodeURIComponent(currentDeviceUuid())}/native-config/rollback${query}`, {
+          method: "POST"
+        });
+        setOut("nativeOut", res);
+        appendLog(`已提交 native rollback: ${currentDeviceUuid()}`);
+        if (shouldContinueNativePoll(res && res.data)) {
+          pollNativeStatus("native rollback 轮询");
+        }
+      } catch (e) {
+        setOut("nativeOut", { error: e.message });
+        appendLog(`native rollback 失败: ${e.message}`);
+      }
+    }
+
+    async function sendChat() {
+      try {
+        const sessionId = await ensureChatSession();
+        state.activeRequestMsgId = "";
+        state.lastReplyText = "";
+        const res = await api("/api/chat/send", {
+          method: "POST",
+          body: {
+            deviceUuid: currentDeviceUuid(),
+            text: byId("chatText").value.trim(),
+            sessionId: sessionId || null,
+            stream: true,
+            inputAttachments: buildChatInputAttachments()
+          }
+        });
+        setOut("chatOut", res);
+        if (res && res.data && res.data.sessionId) {
+          byId("sessionId").value = res.data.sessionId;
+        }
+        if (res && res.data && res.data.msgId) {
+          state.activeRequestMsgId = res.data.msgId;
+          appendLog(`聊天已发送，等待 msgId=${res.data.msgId} 的 SSE 回包`);
+        }
+      } catch (e) {
+        setOut("chatOut", { error: e.message });
+        appendLog(`聊天发送失败: ${e.message}`);
+      }
+    }
+
+    async function getChatSession() {
+      try {
+        const res = await api(`/api/chat/session/${encodeURIComponent(currentDeviceUuid())}`);
+        setOut("chatOut", res);
+        if (res && res.data && res.data.sessionId) {
+          byId("sessionId").value = res.data.sessionId;
+          appendLog(`设备会话已就绪: ${res.data.sessionId}`);
+        }
+        return res;
+      } catch (e) {
+        setOut("chatOut", { error: e.message });
+        appendLog(`获取设备会话失败: ${e.message}`);
+        throw e;
+      }
+    }
+
+    async function ensureChatSession() {
+      const sessionId = byId("sessionId").value.trim();
+      if (sessionId) {
+        return sessionId;
+      }
+      const res = await getChatSession();
+      if (res && res.data && res.data.sessionId) {
+        return res.data.sessionId;
+      }
+      throw new Error("获取设备会话失败");
+    }
+
+    async function startStream() {
+      stopStream();
+      try {
+        const deviceUuid = currentDeviceUuid();
+        const sessionId = await ensureChatSession();
+        const token = getToken();
+        if (!token) {
+          throw new Error("请先登录");
+        }
+        const url = `${getApiBase()}/api/chat/stream/${encodeURIComponent(deviceUuid)}?sessionId=${encodeURIComponent(sessionId)}`;
+        const controller = new AbortController();
+        state.streamAbortController = controller;
+        appendLog(`开始SSE: ${url}`);
+        const resp = await fetch(url, {
+          method: "GET",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "text/event-stream"
+          },
+          signal: controller.signal
+        });
+        if (!resp.ok || !resp.body) {
+          throw new Error(`SSE连接失败: HTTP ${resp.status}`);
+        }
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) {
+            appendLog("SSE已结束");
+            break;
+          }
+          buffer += decoder.decode(value, { stream: true });
+          const blocks = buffer.split("\n\n");
+          buffer = blocks.pop() || "";
+          for (const block of blocks) {
+            const lines = block.split("\n");
+            let eventName = "message";
+            const dataLines = [];
+            for (const line of lines) {
+              if (line.startsWith("event:")) eventName = line.slice(6).trim();
+              if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+            }
+            const rawData = dataLines.join("\n");
+            let parsedData = null;
+            if (rawData) {
+              try {
+                parsedData = JSON.parse(rawData);
+              } catch (_) {
+                parsedData = null;
+              }
+            }
+            if (eventName === "chat_reply" && parsedData && state.activeRequestMsgId) {
+              const replyRequestMsgId = parsedData.request_msg_id || parsedData.msg_id || "";
+              if (replyRequestMsgId && replyRequestMsgId !== state.activeRequestMsgId) {
+                appendLog(`SSE ${eventName} ignored(stale): ${rawData}`);
+                continue;
+              }
+              state.lastReplyText = typeof parsedData.text === "string" ? parsedData.text : "";
+              setOut("chatOut", {
+                waitingMsgId: state.activeRequestMsgId,
+                reply: parsedData,
+                replyText: state.lastReplyText
+              });
+            }
+            if (eventName === "done" && state.activeRequestMsgId) {
+              const doneRequestMsgId = (parsedData && (parsedData.request_msg_id || parsedData.msg_id)) || "";
+              if (doneRequestMsgId && doneRequestMsgId !== state.activeRequestMsgId) {
+                appendLog(`SSE ${eventName} ignored(stale): ${rawData}`);
+                continue;
+              }
+              appendLog(`SSE done for msgId=${state.activeRequestMsgId}`);
+              state.activeRequestMsgId = "";
+            }
+            appendLog(`SSE ${eventName}: ${rawData}`);
+          }
+        }
+      } catch (e) {
+        appendLog(`SSE异常: ${e.message}`);
+      }
+    }
+
+    function stopStream() {
+      if (state.streamAbortController) {
+        state.streamAbortController.abort();
+        state.streamAbortController = null;
+        appendLog("已停止SSE");
+      }
+    }
+
+    function clearLog() {
+      byId("logOut").textContent = "";
+    }
+
+    function buildChatInputAttachments() {
+      renderReferencePreview();
+      if (!state.referenceMediaId) {
+        return [];
+      }
+      return [{
+        mediaId: state.referenceMediaId,
+        role: "reference"
+      }];
+    }
+
+    function renderReferencePreview() {
+      const mediaId = byId("referenceMediaId").value.trim();
+      const previewUrl = byId("referencePreviewUrl").value.trim();
+      state.referenceMediaId = mediaId;
+      state.referencePreviewUrl = previewUrl;
+      const img = byId("referencePreview");
+      if (previewUrl) {
+        img.src = previewUrl;
+        img.style.display = "block";
+      } else {
+        img.removeAttribute("src");
+        img.style.display = "none";
+      }
+    }
+
+    function clearReferenceImage() {
+      byId("referenceFile").value = "";
+      byId("referenceMediaId").value = "";
+      byId("referencePreviewUrl").value = "";
+      renderReferencePreview();
+      appendLog("已清空参考图");
+    }
+
+    async function uploadReferenceImage() {
+      try {
+        const file = byId("referenceFile").files && byId("referenceFile").files[0];
+        if (!file) {
+          throw new Error("请先选择图片文件");
+        }
+        const initRes = await api("/api/media/upload-init", {
+          method: "POST",
+          body: {
+            deviceUuid: currentDeviceUuid(),
+            sessionId: byId("sessionId").value.trim() || null,
+            mediaType: "image",
+            originName: file.name,
+            fileSize: file.size
+          }
+        });
+        const initData = initRes && initRes.data;
+        if (!initData || !initData.uploadUrl || !initData.mediaId) {
+          throw new Error(`upload-init 返回不完整: ${pretty(initRes)}`);
+        }
+        const formData = new FormData();
+        formData.append("mediaId", initData.mediaId);
+        formData.append("file", file);
+        const uploadResp = await fetch(`${getApiBase()}/api/media/upload-file`, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${getToken()}`
+          },
+          body: formData
+        });
+        const uploadText = await uploadResp.text();
+        let completeRes;
+        try {
+          completeRes = uploadText ? JSON.parse(uploadText) : null;
+        } catch (_) {
+          completeRes = uploadText;
+        }
+        if (!uploadResp.ok) {
+          throw new Error(`代理上传失败 HTTP ${uploadResp.status}: ${pretty(completeRes)}`);
+        }
+        if (completeRes && typeof completeRes === "object" && "code" in completeRes && completeRes.code !== 200) {
+          throw new Error(`${completeRes.message || "代理上传失败"}${completeRes.errorCode ? ` [${completeRes.errorCode}]` : ""}`);
+        }
+        byId("referenceMediaId").value = initData.mediaId;
+        byId("referencePreviewUrl").value = (completeRes && completeRes.data && completeRes.data.previewUrl)
+          || initData.previewUrl || "";
+        renderReferencePreview();
+        setOut("chatOut", {
+          uploadInit: initRes,
+          uploadComplete: completeRes
+        });
+        appendLog(`参考图上传完成 mediaId=${initData.mediaId}`);
+      } catch (e) {
+        setOut("chatOut", { error: e.message });
+        appendLog(`参考图上传失败: ${e.message}`);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

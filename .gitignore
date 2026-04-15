@@ -1,0 +1,34 @@
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Dependencies
+**/node_modules/
+
+# Build / compile output
+**/dist/
+**/build/
+**/target/
+**/.next/
+**/out/
+**/.turbo/
+**/coverage/
+
+# Logs
+*.log
+
+# Secrets（保留各目录下的 .env.example）
+**/.env
+**/.env.local
+**/.env.*.local
+!**/.env.example
+
+# 本地打包/归档（体积大、可再生成）
+*.zip
+
+# Cursor 本地缓存（可选）
+.cursor/

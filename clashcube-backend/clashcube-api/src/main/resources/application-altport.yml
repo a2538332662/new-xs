@@ -1,0 +1,5 @@
+# 本地 8080 已被占用时使用。启动示例：
+#   mvn -pl clashcube-api spring-boot:run -Dspring-boot.run.profiles=mysql,altport
+# 前端 .env 需指向同一端口，例如 VITE_API_BASE_URL=http://127.0.0.1:8081
+server:
+  port: 8081
