@@ -1,0 +1,42 @@
+import { CURRENT_DEVICE_UUID_KEY, TOKEN_KEY } from '@/config/api';
+import { CHAT_SESSION_PREFIX } from '@/utils/chatSessionStorage';
+
+/** 与 `pages/ai/index.vue` 中聊天记录键一致 */
+const CHAT_HISTORY_KEY = 'clawos_chat_history_v1';
+
+/**
+ * 清除登录 token、当前设备、本地聊天与按设备的 sessionId 缓存。
+ * 不删除语言等其它本地偏好（如需一并清除可再调 `clearLanguagePreference`）。
+ */
+export function clearAllClashcubeLocalData(): void {
+  try {
+    uni.removeStorageSync(TOKEN_KEY);
+  } catch {
+    /* ignore */
+  }
+  try {
+    uni.removeStorageSync(CURRENT_DEVICE_UUID_KEY);
+  } catch {
+    /* ignore */
+  }
+  try {
+    uni.removeStorageSync(CHAT_HISTORY_KEY);
+  } catch {
+    /* ignore */
+  }
+  try {
+    const info = uni.getStorageInfoSync();
+    const keys = info.keys || [];
+    for (const k of keys) {
+      if (typeof k === 'string' && k.startsWith(CHAT_SESSION_PREFIX)) {
+        try {
+          uni.removeStorageSync(k);
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+}

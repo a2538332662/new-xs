@@ -1,0 +1,68 @@
+diff --git a/node_modules/@dcloudio/vite-plugin-uni/dist/cli/build.js b/node_modules/@dcloudio/vite-plugin-uni/dist/cli/build.js
+index f68c6a5..728522b 100644
+--- a/node_modules/@dcloudio/vite-plugin-uni/dist/cli/build.js
++++ b/node_modules/@dcloudio/vite-plugin-uni/dist/cli/build.js
+@@ -92,6 +92,18 @@ function initBuildOptions(options, build) {
+     };
+ }
+ exports.initBuildOptions = initBuildOptions;
++function hasNvuePages() {
++    try {
++        const fg = require('fast-glob');
++        const inputDir = process.env.UNI_INPUT_DIR;
++        if (!inputDir)
++            return true;
++        return fg.sync('**/*.nvue', { cwd: inputDir, onlyFiles: true, ignore: ['node_modules'] }).length > 0;
++    }
++    catch {
++        return true;
++    }
++}
+ function buildManifestJson() {
+     const platform = 'app';
+     const inputDir = process.env.UNI_INPUT_DIR;
+@@ -141,6 +153,14 @@ async function buildApp(options, callback) {
+     if (appWatcher) {
+         appWatcher.setFirstWatcher(vueBuilder);
+     }
++    if (!hasNvuePages()) {
++        process.env.UNI_COMPILER = 'vue';
++        if (appWatcher) {
++            appWatcher.skipSecondWatcher();
++            return appWatcher;
++        }
++        return vueBuilder;
++    }
+     // 临时指定为 nvue 方便 App 插件初始化 nvue 所需插件列表
+     process.env.UNI_COMPILER = 'nvue';
+     const nvueBuilder = await buildByVite((0, utils_1.addConfigFile)((0, shared_1.extend)({ nvue: true }, initBuildOptions(options, (0, utils_1.cleanOptions)(options)))));
+@@ -157,10 +177,14 @@ class AppWatcher {
+         this._firstEnd = false;
+         this._secondStart = false;
+         this._secondEnd = false;
++        this._expectsSecond = true;
+     }
+     on(_event, callback) {
+         this._callback = callback;
+     }
++    skipSecondWatcher() {
++        this._expectsSecond = false;
++    }
+     setFirstWatcher(firstWatcher) {
+         firstWatcher.on('event', (event) => {
+             if (event.code === 'BUNDLE_START') {
+@@ -204,12 +228,12 @@ class AppWatcher {
+         this._bundleEnd(event);
+     }
+     _bundleStart(event) {
+-        if (this._firstStart && this._secondStart) {
++        if (this._firstStart && (this._secondStart || !this._expectsSecond)) {
+             this._callback?.(event);
+         }
+     }
+     _bundleEnd(event) {
+-        if (this._firstEnd && this._secondEnd) {
++        if (this._firstEnd && (this._secondEnd || !this._expectsSecond)) {
+             this._callback?.(event);
+         }
+     }

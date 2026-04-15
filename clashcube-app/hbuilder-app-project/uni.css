@@ -1,0 +1,47 @@
+:root {
+  --primary: #0059bb;
+  --primaryContainer: #0070ea;
+  --onPrimary: #ffffff;
+
+  /* 首页/列表浅底（对齐设计稿 #F4F7F9） */
+  --background: #f4f7f9;
+  --surface: #ffffff;
+  --surfaceLow: #f2f4f6;
+  /* 添加设备按钮内圆圈：对应 Tailwind surface-container */
+  --surfaceContainer: #eceff3;
+  --surfaceContainerHigh: #e2e8f0;
+
+  --onSurface: #191c1e;
+  --onSurfaceVariant: #414754;
+  --outlineVariant: #c1c7ce;
+
+  --tertiary: #006577;
+  --errorContainer: #ffdad6;
+  --onErrorContainer: #410002;
+}
+
+page {
+  background: var(--background);
+  color: var(--onSurface);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+.font-headline {
+  font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+/* Tab 切换进入（由 useTabPageEnter 绑定 class） */
+.cc_tab_enter {
+  animation: cc_tab_enter_kf 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cc_tab_enter_kf {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

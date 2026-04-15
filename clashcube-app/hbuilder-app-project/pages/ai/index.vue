@@ -1,0 +1,1005 @@
+<template>
+  <view class="page">
+    <view class="header">
+      <view class="header_left">
+        <view class="icon_btn icon_back" @click="goDashboard">
+          <CcIcon name="arrow-left" :size="20" color="#475569" />
+        </view>
+        <view class="ai_badge">
+          <view class="ai_icon">
+            <CcIcon name="sparkles" :size="16" color="var(--primary)" />
+          </view>
+          <view>
+            <text class="title font-headline">ClawOS AI</text>
+            <text class="status">{{ headerStatus }}</text>
+          </view>
+        </view>
+      </view>
+      <view class="icon_btn" @click="openMenu">
+        <CcIcon name="more-horizontal" :size="20" color="#94a3b8" />
+      </view>
+    </view>
+
+    <scroll-view class="chat" scroll-y scroll-with-animation :scroll-into-view="scrollIntoId">
+      <view class="chat_inner" :class="enterClass">
+        <view v-for="m in messages" :key="m.id" :id="m.id" :class="['row', m.role === 'user' ? 'row_user' : 'row_model']">
+          <view v-if="m.role === 'model'" class="avatar avatar_ai">
+            <image class="avatar_fill" :src="AI_CHAT_AVATAR_SRC" mode="aspectFill" />
+          </view>
+          <view class="bubble_wrap">
+            <view :class="['bubble', m.role === 'user' ? 'bubble_user' : 'bubble_model']">
+              <image v-if="m.image" class="img" :src="m.image" mode="widthFix" />
+              <template v-if="m.role === 'model'">
+                <view v-if="isAssistantStreamingEmpty(m)" class="dots" aria-hidden="true">
+                  <view class="dot" />
+                  <view class="dot dot2" />
+                  <view class="dot dot3" />
+                </view>
+                <template v-else>
+                  <ChatMarkdown v-if="m.text.trim()" :text="m.text" />
+                  <view v-for="(att, ai) in (m.attachments || [])" :key="ai" class="att_slot">
+                    <video
+                      v-if="isVideoAtt(att) && att.preview_url"
+                      class="att_video"
+                      :src="att.preview_url"
+                      controls
+                    />
+                    <image
+                      v-else-if="isImageAtt(att) && (att.preview_url || att.thumbnail_url)"
+                      class="att_img"
+                      :src="att.preview_url || att.thumbnail_url || ''"
+                      mode="widthFix"
+                    />
+                    <view
+                      v-else-if="att.preview_url"
+                      class="att_link"
+                      @click="openPreviewUrl(att.preview_url)"
+                    >
+                      <text>查看附件</text>
+                    </view>
+                  </view>
+                </template>
+              </template>
+              <text v-else class="txt">{{ m.text }}</text>
+            </view>
+            <text class="time">{{ formatTime(m.ts) }}</text>
+          </view>
+          <view v-if="m.role === 'user'" class="avatar avatar_user">
+            <image
+              v-if="userAvatarSrc"
+              class="avatar_fill avatar_fill_user"
+              :src="userAvatarSrc"
+              mode="aspectFill"
+            />
+            <text v-else class="avatar_user_letter">{{ userInitialLetter }}</text>
+          </view>
+        </view>
+
+        <view :id="endId" />
+      </view>
+    </scroll-view>
+
+    <view class="input_wrap">
+      <view v-if="selectedImage" class="preview">
+        <image class="preview_img" :src="selectedImage" mode="aspectFill" />
+        <view class="preview_x" @click="selectedImage = ''">
+          <view class="preview_x_icon">
+            <CcIcon name="plus" :size="14" color="#fff" />
+          </view>
+        </view>
+      </view>
+
+      <view class="chips">
+        <view
+          :class="['chip', 'chip_row', !statusChipEnabled ? 'chip_dis' : '']"
+          @click="onStatusChip"
+        >
+          <CcIcon name="info" :size="14" color="var(--primary)" />
+          <text>状态</text>
+        </view>
+        <view class="chip chip_row">
+          <CcIcon name="brain" :size="14" color="var(--primary)" />
+          <text>思考</text>
+        </view>
+        <view :class="['chip', 'chip_row', !streaming ? 'chip_dis' : '']" @click="stop">
+          <CcIcon name="square" :size="12" color="#ef4444" :filled="true" />
+          <text>停止</text>
+        </view>
+        <view
+          :class="['chip', 'chip_row', !sseStopEnabled ? 'chip_dis' : '']"
+          @click="stopSseOnly"
+        >
+          <CcIcon name="log-out" :size="12" color="#64748b" />
+          <text>停止SSE</text>
+        </view>
+      </view>
+
+      <view class="composer">
+        <view class="plus" @click="pickImage">
+          <CcIcon name="plus" :size="20" color="#94a3b8" />
+        </view>
+        <view class="field">
+          <input
+            v-model="input"
+            class="inp"
+            :disabled="inputDisabled"
+            :placeholder="inputPlaceholder"
+            confirm-type="done"
+            @keydown.enter.prevent="onComposerEnterKey"
+          />
+        </view>
+        <view :class="['send', canSend ? 'send_on' : '']" @click="send">
+          <CcIcon name="send" :size="18" :color="canSend ? '#ffffff' : '#cbd5e1'" />
+        </view>
+      </view>
+    </view>
+
+    <view v-if="showMenu" class="menu_mask" @click="closeMenu">
+      <view class="menu_sheet" @click.stop>
+        <view class="menu_card">
+          <view class="menu_head">
+            <text class="menu_session">{{ headerDevice }}</text>
+            <text class="menu_title">本地会话操作</text>
+            <text class="menu_sub">仅影响本机缓存，不会删除云端会话历史。</text>
+          </view>
+          <view class="menu_danger" @click="clearHistory">删除本地聊天记录</view>
+        </view>
+        <view class="menu_btn" @click="closeMenu">取消</view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { onHide, onShow } from '@dcloudio/uni-app';
+import { getAccountCapability } from '@/api/account';
+import { chatSend, getChatSession } from '@/api/chat';
+import { getCurrentDeviceUuid } from '@/api/device';
+import ChatMarkdown from '@/components/chat/ChatMarkdown.vue';
+import CcIcon from '@/components/cc/CcIcon.vue';
+import { useAuthProfile } from '@/composables/useAuthProfile';
+import { useTabPageEnter } from '@/composables/useTabPageEnter';
+import { AI_CHAT_AVATAR_SRC } from '@/constants/aiAvatar';
+import { isChatCapabilityCheckSkipped, isMockAuthEnabled } from '@/config/api';
+import { formatApiFailure, formatSseChatReplyError } from '@/utils/ApiError';
+import { chatSessionStorageKey } from '@/utils/chatSessionStorage';
+import {
+  consumeChatStream,
+  type ChatAttachmentPayload,
+  type ChatReplyPayload,
+} from '@/utils/chatStream';
+
+const enterClass = useTabPageEnter();
+const { avatarSrc: userAvatarSrc, initialLetter: userInitialLetter, refreshAuthProfile } = useAuthProfile();
+
+const headerDevice = ref('未选择设备');
+const headerStatus = ref('未绑定设备');
+const chatEnabled = ref(true);
+
+const inputDisabled = computed(() => streaming.value || !chatEnabled.value);
+const inputPlaceholder = computed(() => {
+  if (!chatEnabled.value) return '请先开通 API Key 能力';
+  return '问问 ClawOS...';
+});
+
+async function refreshCapability() {
+  if (isMockAuthEnabled() || isChatCapabilityCheckSkipped()) {
+    chatEnabled.value = true;
+    return;
+  }
+  try {
+    const c = await getAccountCapability();
+    chatEnabled.value = !!c.chatEnabled;
+  } catch {
+    chatEnabled.value = false;
+  }
+}
+
+onShow(() => {
+  void closeLongLivedSseIfStorageOutOfSync();
+  void refreshAuthProfile();
+  const d = getCurrentDeviceUuid();
+  headerDevice.value = d || '未选择设备';
+  void (async () => {
+    await refreshCapability();
+    const cur = getCurrentDeviceUuid();
+    if (!cur) headerStatus.value = '未绑定设备';
+    else if (!chatEnabled.value) headerStatus.value = '未开通聊天';
+    else {
+      headerStatus.value = '已选设备';
+    }
+  })();
+  scrollChatToBottom();
+  setTimeout(() => scrollChatToBottom(), 120);
+});
+
+/** 离开 AI tab 且当前无在途回复时断开长连接，避免与再次拉会话/刷新叠多条订阅导致收不到回复 */
+onHide(() => {
+  if (streaming.value) return;
+  void forceCloseLongLivedSseConnection();
+});
+
+type Role = 'user' | 'model';
+type Msg = {
+  id: string;
+  role: Role;
+  text: string;
+  ts: number;
+  image?: string;
+  /** 与后端 msg_id 对齐，用于 is_end 之后仍可能晚到的分片 */
+  serverMsgId?: string;
+  /** 按 chunk_seq 合并正文，避免乱序或终包先到丢首包 */
+  chunkTexts?: Record<number, string>;
+  attachments?: ChatAttachmentPayload[];
+};
+
+const STORAGE_KEY = 'clawos_chat_history_v1';
+const endId = 'chat_end';
+const scrollIntoId = ref('');
+
+/** 进入页 / 新消息时滚到列表底部；先清空再指向锚点，避免 scroll-into-view 值不变时不触发 */
+function scrollChatToBottom() {
+  scrollIntoId.value = '';
+  nextTick(() => {
+    nextTick(() => {
+      scrollIntoId.value = endId;
+    });
+  });
+}
+
+const input = ref('');
+const selectedImage = ref('');
+const showMenu = ref(false);
+const streamCtrl = ref<AbortController | null>(null);
+/** 当前长连接对应的 device::session，会话不变则复用同一条 SSE（与联调面板一致） */
+const longStreamKey = ref('');
+const streaming = ref(false);
+/** 本轮 SSE 文本写入哪条 assistant 气泡 */
+const sseTargetAssistantId = ref<string | null>(null);
+
+/** 助手气泡尚无正文、正在等首包 / 流式片段时显示加载动画 */
+function isAssistantStreamingEmpty(m: Msg): boolean {
+  return (
+    m.role === 'model'
+    && streaming.value
+    && sseTargetAssistantId.value === m.id
+    && !m.text.trim()
+    && !(m.attachments && m.attachments.length > 0)
+  );
+}
+
+function streamMsgKey(pl: ChatReplyPayload): string {
+  return (pl.msg_id || pl.request_msg_id || '').trim();
+}
+
+/** 当前气泡或已绑定 serverMsgId 的气泡，避免 is_end 清空 target 后晚到 chunk 丢失 */
+function resolveAssistantRowIndex(pl: ChatReplyPayload): number {
+  const tid = sseTargetAssistantId.value;
+  const mid = streamMsgKey(pl);
+  if (tid) {
+    const i = messages.value.findIndex((m) => m.id === tid);
+    if (i >= 0) return i;
+  }
+  if (mid) {
+    const j = messages.value.findIndex((m) => m.role === 'model' && m.serverMsgId === mid);
+    // 有消息键但未命中时，宁可丢弃迟到分片，也不要串到下一轮气泡
+    if (j >= 0) return j;
+    return -1;
+  }
+  return -1;
+}
+
+function bindAssistantRequestMsgId(assistantId: string, requestMsgId: string) {
+  const id = requestMsgId.trim();
+  if (!id) return;
+  const idx = messages.value.findIndex((m) => m.id === assistantId);
+  if (idx < 0) return;
+  const row = messages.value[idx];
+  if (row.role !== 'model') return;
+  if (!row.serverMsgId) row.serverMsgId = id;
+}
+
+function mergeAssistantPayload(row: Msg, pl: ChatReplyPayload) {
+  const seq = pl.chunk_seq;
+  if (typeof seq === 'number' && Number.isFinite(seq)) {
+    if (!row.chunkTexts) row.chunkTexts = {};
+    if (typeof pl.text === 'string' && pl.text.length) {
+      row.chunkTexts[seq] = pl.text;
+    }
+    const keys = Object.keys(row.chunkTexts)
+      .map((k) => Number(k))
+      .filter((n) => Number.isFinite(n))
+      .sort((a, b) => a - b);
+    if (keys.length > 0) {
+      row.text = keys.map((k) => row.chunkTexts![k]).join('\n\n');
+    }
+  } else if (typeof pl.text === 'string' && pl.text.length) {
+    row.text += pl.text;
+  }
+
+  const atts = pl.attachments;
+  if (atts && Array.isArray(atts) && atts.length) {
+    if (!row.attachments) row.attachments = [];
+    for (const raw of atts) {
+      if (!raw || typeof raw !== 'object') continue;
+      const url = (raw.preview_url || '').trim();
+      const id = (raw.media_id || '').trim();
+      if (!url && !id) continue;
+      const dup = row.attachments.some(
+        (x) => (id && x.media_id === id) || (url && x.preview_url === url)
+      );
+      if (!dup) row.attachments.push({ ...raw });
+    }
+  }
+}
+
+function isVideoAtt(att: ChatAttachmentPayload): boolean {
+  const t = (att.media_type || '').toLowerCase();
+  const m = (att.mime_type || '').toLowerCase();
+  return t === 'video' || m.startsWith('video/');
+}
+
+function isImageAtt(att: ChatAttachmentPayload): boolean {
+  const t = (att.media_type || '').toLowerCase();
+  const m = (att.mime_type || '').toLowerCase();
+  return t === 'image' || m.startsWith('image/');
+}
+
+function openPreviewUrl(url: string) {
+  const u = url.trim();
+  if (!u) return;
+  if (typeof window !== 'undefined' && typeof window.open === 'function') {
+    window.open(u, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  uni.setClipboardData({
+    data: u,
+    success: () => uni.showToast({ title: '链接已复制', icon: 'none' }),
+  });
+}
+
+/** 仅允许点击发送按钮；回车 / 键盘「完成」不触发发送（配合 confirm-type=done） */
+function onComposerEnterKey() {}
+
+let roundDoneNotifier: (() => void) | null = null;
+let rejectRoundWait: ((reason?: unknown) => void) | null = null;
+
+const MAX_SSE_RECONNECT = 12;
+/** 用户主动停止 SSE 后不再自动重连，直至再次发消息 */
+const sseManualStop = ref(false);
+const activeSseContext = ref<{ device: string; sessionId: string } | null>(null);
+const sseReconnectAttempt = ref(0);
+let sseReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+/** 已调度断线重连、尚未再次连上 */
+const sseReconnectPending = ref(false);
+
+/** 每开一路新 SSE 递增；旧连接上迟到的 payload / done 一律忽略，防止双连接串台 */
+let chatSseEpoch = 0;
+/** 上一路 consume 完全结束（abort / 断线）后再 accept 新连接，避免两路 fetch 并存 */
+let chatSseTeardown: Promise<void> = Promise.resolve();
+
+function clearSseReconnectTimer() {
+  if (sseReconnectTimer != null) {
+    clearTimeout(sseReconnectTimer);
+    sseReconnectTimer = null;
+  }
+  sseReconnectPending.value = false;
+}
+
+function readStoredChatSession(device: string): string {
+  try {
+    return String(uni.getStorageSync(chatSessionStorageKey(device)) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+/** 强制关掉长连接并等上一路流收尾；用于会话漂移、切 tab、重登前清理 */
+async function forceCloseLongLivedSseConnection() {
+  clearSseReconnectTimer();
+  chatSseEpoch++;
+  streamCtrl.value?.abort();
+  streamCtrl.value = null;
+  longStreamKey.value = '';
+  await chatSseTeardown;
+}
+
+/** 本地缓存的 sessionId 与当前 SSE 订阅不一致时（mock 下发/他页拉会话后）必须拆掉旧连接 */
+async function closeLongLivedSseIfStorageOutOfSync() {
+  const device = getCurrentDeviceUuid()?.trim();
+  if (!device || !longStreamKey.value) return;
+  const stored = readStoredChatSession(device);
+  const sep = longStreamKey.value.indexOf('::');
+  if (sep < 0) {
+    await forceCloseLongLivedSseConnection();
+    return;
+  }
+  const kd = longStreamKey.value.slice(0, sep);
+  const ks = longStreamKey.value.slice(sep + 2);
+  if (kd !== device || !stored || ks !== stored) {
+    await forceCloseLongLivedSseConnection();
+  }
+}
+
+/** 即将用于收包的目标 device::session 与当前长连不一致时，先关掉旧连 */
+async function closeLongLivedSseIfKeyMismatch(device: string, sessionId: string) {
+  const expected = `${device}::${sessionId}`;
+  if (!longStreamKey.value || longStreamKey.value === expected) return;
+  await forceCloseLongLivedSseConnection();
+}
+
+const messages = ref<Msg[]>([]);
+
+function deliverSsePayload(pl: ChatReplyPayload) {
+  const idx = resolveAssistantRowIndex(pl);
+  if (idx < 0) return;
+  const row = messages.value[idx];
+  if (row.role !== 'model') return;
+  const mid = streamMsgKey(pl);
+  if (mid) {
+    if (!row.serverMsgId) row.serverMsgId = mid;
+    else if (row.serverMsgId !== mid) return;
+  }
+  const errLine = formatSseChatReplyError(pl);
+  if (errLine) {
+    row.text += (row.text ? '\n' : '') + errLine;
+    messages.value = messages.value.slice();
+    return;
+  }
+  mergeAssistantPayload(row, pl);
+  messages.value = messages.value.slice();
+}
+
+const canSend = computed(
+  () =>
+    chatEnabled.value
+    && (!!input.value.trim() || !!selectedImage.value)
+    && !streaming.value
+);
+
+/** 长连接 SSE 是否仍由当前 AbortController 持有（用于「停止SSE」） */
+const sseConnected = computed(() => {
+  const c = streamCtrl.value;
+  return !!(c && !c.signal.aborted && longStreamKey.value);
+});
+
+const sseStopEnabled = computed(() => sseConnected.value || sseReconnectPending.value);
+
+const statusChipEnabled = computed(() => chatEnabled.value && !streaming.value);
+
+function nowId() {
+  return `m_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function seed() {
+  return [
+    {
+      id: nowId(),
+      role: 'model',
+      text: '你好！我是 ClawOS 智能助手。我可以帮您管理设备、解答疑问或进行创意协作。今天有什么可以帮您的吗？',
+      ts: Date.now(),
+    },
+  ] as Msg[];
+}
+
+function load() {
+  try {
+    const raw = uni.getStorageSync(STORAGE_KEY);
+    if (!raw) return seed();
+    const parsed = JSON.parse(String(raw));
+    if (!Array.isArray(parsed) || parsed.length === 0) return seed();
+    return parsed as Msg[];
+  } catch {
+    return seed();
+  }
+}
+
+function persist() {
+  uni.setStorageSync(STORAGE_KEY, JSON.stringify(messages.value));
+}
+
+onMounted(() => {
+  messages.value = load();
+  scrollChatToBottom();
+  setTimeout(() => scrollChatToBottom(), 120);
+});
+
+watch(messages, () => {
+  persist();
+  scrollChatToBottom();
+}, { deep: true });
+
+function formatTime(ts: number) {
+  const d = new Date(ts);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function goDashboard() {
+  uni.switchTab({ url: '/pages/dashboard/index' });
+}
+
+function openMenu() { showMenu.value = true; }
+function closeMenu() { showMenu.value = false; }
+
+function clearHistory() {
+  sseManualStop.value = true;
+  chatSseEpoch++;
+  clearSseReconnectTimer();
+  activeSseContext.value = null;
+  sseReconnectAttempt.value = 0;
+  streamCtrl.value?.abort();
+  streamCtrl.value = null;
+  longStreamKey.value = '';
+  const d = getCurrentDeviceUuid();
+  if (d) {
+    try {
+      uni.removeStorageSync(chatSessionStorageKey(d));
+    } catch {
+      /* ignore */
+    }
+  }
+  messages.value = seed();
+  closeMenu();
+}
+
+function pickImage() {
+  uni.chooseImage({
+    count: 1,
+    success(res) {
+      const path = res.tempFilePaths?.[0];
+      if (path) selectedImage.value = path;
+    },
+  });
+}
+
+function stop() {
+  if (!streaming.value) return;
+  try {
+    rejectRoundWait?.(new Error('stopped'));
+  } catch {
+    /* ignore */
+  }
+  rejectRoundWait = null;
+  roundDoneNotifier = null;
+  sseManualStop.value = true;
+  chatSseEpoch++;
+  clearSseReconnectTimer();
+  activeSseContext.value = null;
+  streamCtrl.value?.abort();
+  streamCtrl.value = null;
+  longStreamKey.value = '';
+  streaming.value = false;
+  sseTargetAssistantId.value = null;
+  messages.value.push({ id: nowId(), role: 'model', text: '已停止生成。', ts: Date.now() });
+}
+
+/** 仅断开长连接 SSE，不删会话；下一条消息会重新建连。会结束当前「等待回复」状态。 */
+function stopSseOnly() {
+  if (!sseStopEnabled.value) {
+    uni.showToast({ title: '当前无 SSE / 重连任务', icon: 'none' });
+    return;
+  }
+  sseManualStop.value = true;
+  chatSseEpoch++;
+  clearSseReconnectTimer();
+  activeSseContext.value = null;
+  try {
+    rejectRoundWait?.(new Error('SSE 已断开'));
+  } catch {
+    /* ignore */
+  }
+  rejectRoundWait = null;
+  roundDoneNotifier = null;
+  streamCtrl.value?.abort();
+  streamCtrl.value = null;
+  longStreamKey.value = '';
+  streaming.value = false;
+  sseTargetAssistantId.value = null;
+  uni.showToast({ title: '已停止 SSE', icon: 'none' });
+}
+
+function onStatusChip() {
+  if (!statusChipEnabled.value) return;
+  const device = getCurrentDeviceUuid();
+  if (!device) {
+    uni.showToast({ title: '请先在设备页绑定并选择设备', icon: 'none' });
+    return;
+  }
+  void send('/status');
+}
+
+/** 模板里 @click="send" 会把事件对象当第一个参数传入，必须过滤掉 */
+function parseSendPreset(raw?: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const t = raw.trim();
+  return t.length > 0 ? t : undefined;
+}
+
+/**
+ * @param presetOrIgnored 仅当为**非空字符串**时视为快捷文案（如 `/status`）；事件对象等一律忽略
+ */
+async function send(presetOrIgnored?: unknown) {
+  const preset = parseSendPreset(presetOrIgnored);
+  const text = (preset ?? input.value).trim();
+  const fromInput = preset === undefined;
+  if (fromInput && !canSend.value) return;
+  if (!fromInput) {
+    if (streaming.value) {
+      uni.showToast({ title: '请等待当前回复结束', icon: 'none' });
+      return;
+    }
+    if (!chatEnabled.value) {
+      uni.showToast({ title: '请先开通 API Key（设置 → 大模型与 API）', icon: 'none' });
+      return;
+    }
+  }
+  const img = selectedImage.value;
+  if (img) {
+    uni.showToast({ title: '云端对话暂不支持图片', icon: 'none' });
+    return;
+  }
+  if (!text) return;
+
+  const device = getCurrentDeviceUuid();
+  if (!device) {
+    uni.showToast({ title: '请先在设备页绑定并选择设备', icon: 'none' });
+    return;
+  }
+  if (!chatEnabled.value) {
+    uni.showToast({ title: '请先开通 API Key（设置 → 大模型与 API）', icon: 'none' });
+    return;
+  }
+
+  if (fromInput) {
+    input.value = '';
+    selectedImage.value = '';
+  }
+
+  streaming.value = true;
+
+  messages.value.push({ id: nowId(), role: 'user', text, ts: Date.now() });
+
+  const assistantId = nowId();
+  messages.value.push({ id: assistantId, role: 'model', text: '', ts: Date.now() });
+
+  let storedSession = '';
+  try {
+    storedSession = String(uni.getStorageSync(chatSessionStorageKey(device)) || '');
+  } catch {
+    storedSession = '';
+  }
+
+  /**
+   * 与 OpenClaw 联调面板一致：先确保有 session → 连 SSE（或复用连接）→ POST send → 等本轮 done。
+   * H5 用 fetch 真流式；小程序等整包收 SSE，仍按同一顺序调用接口。
+   */
+  try {
+    let streamSessionId = storedSession.trim();
+    if (!streamSessionId) {
+      const sess = await getChatSession(device);
+      streamSessionId = (sess.sessionId || '').trim();
+      if (!streamSessionId) {
+        throw new Error('获取设备会话失败');
+      }
+      try {
+        uni.setStorageSync(chatSessionStorageKey(device), streamSessionId);
+      } catch {
+        /* ignore */
+      }
+    }
+
+    sseTargetAssistantId.value = assistantId;
+
+    await ensureLongLivedChatStream(device, streamSessionId);
+
+    const roundWait = new Promise<void>((resolve, reject) => {
+      rejectRoundWait = reject;
+      roundDoneNotifier = () => {
+        resolve();
+        roundDoneNotifier = null;
+        rejectRoundWait = null;
+      };
+    });
+
+    try {
+      await chatSend({
+        deviceUuid: device,
+        sessionId: streamSessionId,
+        text,
+        stream: true,
+      }).then((sent) => {
+        bindAssistantRequestMsgId(assistantId, String(sent.msgId || ''));
+        const sid = (sent.sessionId || '').trim();
+        if (sid) {
+          try {
+            uni.setStorageSync(chatSessionStorageKey(device), sid);
+          } catch {
+            /* ignore */
+          }
+        }
+        return sent;
+      });
+
+      await Promise.race([
+        roundWait,
+        new Promise<void>((_, rej) =>
+          setTimeout(() => rej(new Error('等待模型回复超时')), 300_000)
+        ),
+      ]);
+    } catch (e) {
+      roundDoneNotifier = null;
+      rejectRoundWait = null;
+      throw e;
+    }
+  } catch (e) {
+    if (
+      e instanceof Error &&
+      (e.message === 'stopped' || e.message === 'SSE 已断开')
+    ) {
+      return;
+    }
+    const idx = messages.value.findIndex((m) => m.id === assistantId);
+    if (idx >= 0) {
+      const row = messages.value[idx];
+      row.text = formatApiFailure(e, e instanceof Error ? e.message : '请求失败');
+    }
+  } finally {
+    streaming.value = false;
+    sseTargetAssistantId.value = null;
+    roundDoneNotifier = null;
+    rejectRoundWait = null;
+  }
+}
+
+/**
+ * 同一会话复用 GET stream（OpenClaw 长连接）。
+ * 异常断线时在 `catch` 里按指数退避自动重连；用户点「停止SSE」或「停止」则不再重连。
+ */
+async function ensureLongLivedChatStream(device: string, sessionId: string) {
+  sseManualStop.value = false;
+  activeSseContext.value = { device, sessionId };
+  clearSseReconnectTimer();
+  sseReconnectAttempt.value = 0;
+
+  await closeLongLivedSseIfKeyMismatch(device, sessionId);
+
+  const key = `${device}::${sessionId}`;
+  if (longStreamKey.value === key && streamCtrl.value && !streamCtrl.value.signal.aborted) {
+    return;
+  }
+  await tryOpenLongLivedSse(device, sessionId);
+}
+
+function scheduleSseReconnect(device: string, sessionId: string) {
+  if (sseManualStop.value) return;
+  if (activeSseContext.value?.device !== device || activeSseContext.value?.sessionId !== sessionId) {
+    return;
+  }
+  if (sseReconnectAttempt.value >= MAX_SSE_RECONNECT) {
+    uni.showToast({ title: 'SSE 多次断线，请再发一条消息重连', icon: 'none' });
+    return;
+  }
+  const attempt = sseReconnectAttempt.value;
+  const delay = Math.min(30_000, 1000 * Math.pow(2, Math.min(attempt, 5)));
+  sseReconnectAttempt.value = attempt + 1;
+  clearSseReconnectTimer();
+  sseReconnectPending.value = true;
+  sseReconnectTimer = setTimeout(() => {
+    sseReconnectTimer = null;
+    sseReconnectPending.value = false;
+    void tryOpenLongLivedSse(device, sessionId);
+  }, delay);
+}
+
+function handleSseStreamError(ac: AbortController, device: string, sessionId: string) {
+  if (streamCtrl.value !== ac) return;
+  if (ac.signal.aborted) return;
+  if (sseManualStop.value) return;
+  if (activeSseContext.value?.device !== device || activeSseContext.value?.sessionId !== sessionId) {
+    return;
+  }
+  scheduleSseReconnect(device, sessionId);
+}
+
+async function tryOpenLongLivedSse(device: string, sessionId: string) {
+  if (sseManualStop.value) return;
+  if (activeSseContext.value?.device !== device || activeSseContext.value?.sessionId !== sessionId) {
+    return;
+  }
+
+  streamCtrl.value?.abort();
+  await chatSseTeardown;
+
+  if (sseManualStop.value) return;
+  if (activeSseContext.value?.device !== device || activeSseContext.value?.sessionId !== sessionId) {
+    return;
+  }
+
+  clearSseReconnectTimer();
+
+  const myEpoch = ++chatSseEpoch;
+  const ac = new AbortController();
+  streamCtrl.value = ac;
+  longStreamKey.value = `${device}::${sessionId}`;
+
+  let resolveTeardown!: () => void;
+  chatSseTeardown = new Promise<void>((resolve) => {
+    resolveTeardown = resolve;
+  });
+  let teardownOnce = false;
+  const markTeardown = () => {
+    if (teardownOnce) return;
+    teardownOnce = true;
+    resolveTeardown();
+  };
+
+  let sawConnected = false;
+  let resolvePrimed!: () => void;
+  const primed = new Promise<void>((resolve) => {
+    resolvePrimed = resolve;
+    setTimeout(() => {
+      if (!sawConnected) resolve();
+    }, 12_000);
+  });
+
+  void consumeChatStream(
+    device,
+    sessionId,
+    (pl) => {
+      if (myEpoch !== chatSseEpoch) return;
+      deliverSsePayload(pl);
+    },
+    ac.signal,
+    {
+      longLived: true,
+      onConnected: () => {
+        if (myEpoch !== chatSseEpoch) return;
+        if (sawConnected) return;
+        sawConnected = true;
+        sseReconnectAttempt.value = 0;
+        sseReconnectPending.value = false;
+        resolvePrimed();
+      },
+      onRoundDone: () => {
+        if (myEpoch !== chatSseEpoch) return;
+        roundDoneNotifier?.();
+      },
+    }
+  )
+    .catch(() => {
+      if (myEpoch !== chatSseEpoch) return;
+      handleSseStreamError(ac, device, sessionId);
+    })
+    .finally(() => {
+      markTeardown();
+      if (streamCtrl.value !== ac) return;
+      streamCtrl.value = null;
+      longStreamKey.value = '';
+    });
+
+  await primed;
+}
+</script>
+
+<style scoped>
+.page{min-height:100vh;background:var(--background);padding-bottom:calc(50px + env(safe-area-inset-bottom, 0px) + 100px);}
+.header{
+  position:fixed;left:0;right:0;top:0;z-index:40;
+  max-width:512px;margin:0 auto;height:64px;padding:0 24px;
+  display:flex;align-items:center;justify-content:space-between;
+  background:rgba(255,255,255,.72);backdrop-filter:blur(18px);
+  border-bottom:1px solid rgba(226,232,240,.55);
+}
+.header_left{display:flex;align-items:center;gap:10px;}
+.icon_btn{width:40px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;}
+.icon_back{margin-left:-8px;}
+.ai_badge{display:flex;align-items:center;gap:10px;}
+.ai_icon{width:32px;height:32px;border-radius:10px;background:rgba(0,89,187,.10);display:flex;align-items:center;justify-content:center;color:var(--primary);}
+.title{display:block;font-size:13px;font-weight:800;color:var(--onSurface);line-height:14px;}
+.status{display:block;margin-top:2px;font-size:10px;color:#22C55E;font-weight:700;}
+.chat{
+  position:fixed;left:0;right:0;top:64px;
+  bottom:calc(50px + env(safe-area-inset-bottom, 0px) + 118px);
+  max-width:512px;margin:0 auto;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  box-sizing:border-box;
+}
+.chat_inner{padding:16px 0;}
+.row{display:flex;gap:8px;align-items:flex-end;margin-bottom:14px;}
+.row_user{
+  justify-content:flex-end;
+  width:100%;
+  max-width:100%;
+  box-sizing:border-box;
+}
+.avatar{
+  width:32px;height:32px;min-width:32px;flex-shrink:0;border-radius:999px;
+  background:#fff;border:1px solid rgba(226,232,240,.8);
+  display:flex;align-items:center;justify-content:center;color:var(--primary);
+  overflow:hidden;
+}
+.avatar_ai{
+  border-color:rgba(226,232,240,.95);
+  background:#0f172a;
+}
+.avatar_fill{
+  width:100%;
+  height:100%;
+  display:block;
+  border-radius:999px;
+}
+.avatar_ai .avatar_fill{
+  image-rendering:pixelated;
+  image-rendering:crisp-edges;
+}
+.avatar_fill_user{
+  image-rendering:auto;
+}
+.avatar_user{background:rgba(0,89,187,.08);border-color:rgba(0,89,187,.12);color:var(--primary);font-weight:800;font-size:11px;}
+.avatar_user_letter{
+  font-weight:800;
+  font-size:12px;
+  line-height:1;
+}
+.bubble_wrap{max-width:75%;}
+/** 气泡 +「我」头像 + gap 须落在屏内：限制用户气泡宽度 */
+.row_user .bubble_wrap{
+  max-width:min(75%, calc(100% - 44px));
+  flex-shrink:1;
+  min-width:0;
+}
+.bubble{padding:14px 14px;border-radius:18px;box-shadow:0 1px 2px rgba(15,23,42,.05);}
+.bubble_user{background:linear-gradient(135deg,var(--primary),#2563EB);color:#fff;border-bottom-right-radius:6px;}
+.bubble_model{background:#fff;color:var(--onSurface);border:1px solid rgba(226,232,240,.6);border-bottom-left-radius:6px;min-width:0;}
+.row_model .bubble_wrap{min-width:0;}
+.txt{font-size:13px;line-height:18px;white-space:pre-wrap;}
+.time{display:block;margin-top:4px;font-size:9px;color:#94A3B8;padding:0 6px;}
+.img{max-width:100%;border-radius:10px;margin-bottom:8px;}
+.att_slot{margin-top:10px;}
+.att_slot:first-child{margin-top:0;}
+.att_video{width:100%;max-width:100%;border-radius:12px;background:#0f172a;}
+.att_img{max-width:100%;border-radius:12px;display:block;}
+.att_link{padding:8px 0;font-size:12px;font-weight:700;color:var(--primary);}
+.dots{display:flex;align-items:center;gap:6px;min-height:20px;padding:2px 0;}
+.dot{width:6px;height:6px;border-radius:999px;background:rgba(0,89,187,.35);animation: cc_pulse 1s infinite;}
+.dot2{animation-delay:.2s;}
+.dot3{animation-delay:.4s;}
+@keyframes cc_pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+
+.input_wrap{
+  position:fixed;left:0;right:0;
+  bottom:calc(50px + env(safe-area-inset-bottom, 0px) + 2px);
+  z-index:45;
+  max-width:512px;margin:0 auto;padding:0 16px;
+}
+.preview{padding:10px 14px;background:rgba(255,255,255,.86);border:1px solid rgba(226,232,240,.7);border-radius:22px;margin-bottom:10px;position:relative;}
+.preview_img{width:80px;height:80px;border-radius:12px;}
+.preview_x{position:absolute;left:78px;top:4px;width:24px;height:24px;border-radius:999px;background:#ef4444;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(239,68,68,.35);}
+.preview_x_icon{transform:rotate(45deg);}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 8px 2px;}
+.chip{padding:6px 12px;border-radius:999px;background:rgba(241,245,249,.65);color:#475569;font-size:11px;font-weight:600;}
+.chip_row{display:flex;align-items:center;gap:6px;}
+.chip_dis{opacity:.5;}
+.composer{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.86);backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.9);border-radius:32px;padding:8px 10px;box-shadow:0 20px 40px rgba(226,232,240,.55);}
+.plus{width:40px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#94A3B8;}
+.field{flex:1;background:rgba(241,245,249,.65);border-radius:18px;padding:10px 12px;}
+.inp{font-size:13px;color:var(--onSurface);}
+.send{width:40px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:rgba(241,245,249,.8);color:#CBD5E1;}
+.send_on{background:var(--primary);color:#fff;box-shadow:0 10px 20px rgba(0,89,187,.25);}
+
+.menu_mask{position:fixed;inset:0;background:rgba(0,0,0,.40);z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:0 12px 24px;}
+.menu_sheet{width:100%;max-width:512px;}
+.menu_card{background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-radius:24px;overflow:hidden;margin-bottom:10px;box-shadow:0 20px 40px rgba(15,23,42,.12);}
+.menu_head{padding:20px 24px 18px;text-align:center;border-bottom:1px solid #f1f5f9;}
+.menu_session{display:block;font-size:16px;font-weight:800;color:#64748b;margin-bottom:4px;}
+.menu_title{display:block;font-size:14px;font-weight:600;color:#475569;margin-bottom:8px;}
+.menu_sub{display:block;font-size:12px;color:#94a3b8;line-height:1.5;}
+.menu_danger{padding:16px;text-align:center;font-size:18px;font-weight:800;color:#ef4444;}
+.menu_danger:active{background:#f8fafc;}
+.menu_btn{background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-radius:24px;padding:16px;text-align:center;font-size:18px;font-weight:800;color:#3b82f6;margin-bottom:10px;box-shadow:0 12px 28px rgba(15,23,42,.08);}
+</style>
+

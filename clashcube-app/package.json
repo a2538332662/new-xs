@@ -1,0 +1,55 @@
+{
+  "name": "clashcube-app",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "postinstall": "patch-package && node scripts/ensure-uni-compiler-shims.mjs && node scripts/ensure-static-assets.mjs && node scripts/sync-hbuilder-root.mjs",
+    "sync:hbuilder": "node scripts/sync-hbuilder-root.mjs",
+    "prepare:hbuilder-app": "node scripts/ensure-static-assets.mjs && node scripts/create-hbuilder-app-project.mjs",
+    "kill:3200": "lsof -ti:3200 | xargs kill -9 2>/dev/null || exit 0",
+    "dev:h5": "node scripts/ensure-static-assets.mjs && node scripts/sync-hbuilder-root.mjs && cross-env UNI_PLATFORM=h5 VITE_CJS_IGNORE_WARNING=true uni -p h5 --host 0.0.0.0 --port 3200",
+    "dev:app-android": "node scripts/ensure-static-assets.mjs && node scripts/sync-hbuilder-root.mjs && cross-env UNI_PLATFORM=app VITE_CJS_IGNORE_WARNING=true uni -p app --host 0.0.0.0 --port 3200",
+    "dev:mp-weixin": "node scripts/sync-hbuilder-root.mjs && cross-env UNI_PLATFORM=mp-weixin VITE_CJS_IGNORE_WARNING=true uni -p mp-weixin --host 0.0.0.0 --port 3200",
+    "build:h5": "node scripts/ensure-static-assets.mjs && node scripts/sync-hbuilder-root.mjs && cross-env UNI_PLATFORM=h5 VITE_CJS_IGNORE_WARNING=true uni build -p h5 && node scripts/copy-h5-static.mjs",
+    "verify:h5-dist": "node scripts/check-h5-deploy-ready.mjs",
+    "build:mp-weixin": "node scripts/ensure-static-assets.mjs && node scripts/sync-hbuilder-root.mjs && cross-env UNI_PLATFORM=mp-weixin VITE_CJS_IGNORE_WARNING=true uni build -p mp-weixin",
+    "build:app-android": "node scripts/ensure-static-assets.mjs && node scripts/sync-hbuilder-root.mjs && cross-env UNI_PLATFORM=app VITE_CJS_IGNORE_WARNING=true uni build -p app",
+    "export:android-local": "node scripts/ensure-static-assets.mjs && node scripts/sync-hbuilder-root.mjs && cross-env UNI_PLATFORM=app VITE_CJS_IGNORE_WARNING=true uni build -p app && node scripts/export-android-local.mjs",
+    "lint": "vue-tsc --noEmit && tsc --noEmit",
+    "tab-icons": "node scripts/sync-tab-icons.mjs"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-alpha-5000720260327001",
+    "@dcloudio/uni-h5": "3.0.0-alpha-5000720260327001",
+    "@dcloudio/uni-mp-weixin": "3.0.0-alpha-5000720260327001",
+    "@dcloudio/vite-plugin-uni": "3.0.0-alpha-5000720260327001",
+    "vue": "3.4.21"
+  },
+  "overrides": {
+    "vue": "3.4.21",
+    "@vue/shared": "3.4.21",
+    "@vue/compiler-core": "3.4.21",
+    "@vue/compiler-dom": "3.4.21",
+    "@vue/compiler-sfc": "3.4.21",
+    "@vue/compiler-ssr": "3.4.21",
+    "@vue/reactivity": "3.4.21",
+    "@vue/runtime-core": "3.4.21",
+    "@vue/runtime-dom": "3.4.21",
+    "@vue/server-renderer": "3.4.21"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "^3.4.14",
+    "@dcloudio/uni-cli-i18n": "^2.0.2-5000620260331001",
+    "@dcloudio/vue-cli-plugin-hbuilderx": "^2.0.2-5000620260331001",
+    "@types/node": "^22.14.0",
+    "@vue/cli-service": "^5.0.9",
+    "autoprefixer": "^10.4.21",
+    "cross-env": "^7.0.3",
+    "patch-package": "^8.0.1",
+    "tailwindcss": "^4.1.14",
+    "typescript": "~5.8.2",
+    "vite": "5.2.8",
+    "vue-tsc": "^2.2.12"
+  }
+}

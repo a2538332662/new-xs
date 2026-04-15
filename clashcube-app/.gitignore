@@ -1,0 +1,16 @@
+node_modules/
+build/
+dist/
+
+# 由 scripts/sync-hbuilder-root.mjs 从 src/ 复制，供 HBuilderX 根目录读取；请以 src/manifest.json、src/pages.json 为准
+/manifest.json
+/pages.json
+/androidPrivacy.json
+
+# 本地离线打包导出目录（可随时重新生成）
+/local-android-export/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
