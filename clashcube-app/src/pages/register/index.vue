@@ -6,31 +6,31 @@
 
     <view class="content">
       <view class="hero">
-        <text class="h1 font-headline">加入 ClawOS</text>
-        <text class="sub">后端无独立注册接口：首次调用登录接口即创建账号并下发 token（与登录页相同）。</text>
+        <text class="h1 font-headline">{{ t('register.title') }}</text>
+        <text class="sub">{{ t('register.sub') }}</text>
       </view>
 
       <view class="form">
         <view class="field">
-          <text class="label">openId</text>
+          <text class="label">{{ t('login.label_openid') }}</text>
           <view class="inp_wrap">
             <text class="ico">🔑</text>
-            <input v-model="openId" class="inp" placeholder="微信 openId 或联调新用户 ID" />
+            <input v-model="openId" class="inp" :placeholder="t('register.ph_openid')" />
           </view>
         </view>
 
         <view class="field">
-          <text class="label">昵称（可选）</text>
+          <text class="label">{{ t('login.label_nickname') }}</text>
           <view class="inp_wrap">
             <text class="ico">👤</text>
-            <input v-model="nickname" class="inp" placeholder="展示用昵称" />
+            <input v-model="nickname" class="inp" :placeholder="t('login.ph_nickname')" />
           </view>
         </view>
 
         <PresetAvatarPicker v-model="presetAvatarUrl" />
 
         <view class="field">
-          <text class="label">或使用图片链接（可选，优先于自选）</text>
+          <text class="label">{{ t('login.label_avatar_url') }}</text>
           <view class="inp_wrap">
             <text class="ico">🖼</text>
             <input v-model="customAvatarUrl" class="inp" placeholder="https://..." />
@@ -38,7 +38,7 @@
         </view>
 
         <view class="btn_primary" @click="submit">
-          <text>{{ submitting ? '提交中…' : btnLabel }}</text><text class="chev">›</text>
+          <text>{{ submitting ? t('register.submitting') : btnLabel }}</text><text class="chev">›</text>
         </view>
 
         <view v-if="mockAuthHint" class="mock_hint">
@@ -46,13 +46,13 @@
         </view>
 
         <view class="dev_row">
-          <text class="dev_link" @click="enterDevMode">暂无后端？开发模式进入</text>
+          <text class="dev_link" @click="enterDevMode">{{ t('login.dev_link') }}</text>
         </view>
       </view>
 
       <view class="footer">
-        <text class="footer_txt">已有账户？</text>
-        <text class="footer_link" @click="goLogin">立即登录</text>
+        <text class="footer_txt">{{ t('register.footer_has_account') }}</text>
+        <text class="footer_link" @click="goLogin">{{ t('register.go_login') }}</text>
       </view>
     </view>
   </view>
@@ -64,6 +64,7 @@ import PresetAvatarPicker from '@/components/auth/PresetAvatarPicker.vue';
 import { authLogin } from '@/api/auth';
 import { DEV_MOCK_TOKEN, isMockAuthEnabled, TOKEN_KEY } from '@/config/api';
 import { ApiError, formatApiFailure } from '@/utils/ApiError';
+import { locale, t } from '@/locale/appLocale';
 
 const openId = ref('');
 const nickname = ref('');
@@ -71,17 +72,19 @@ const presetAvatarUrl = ref('');
 const customAvatarUrl = ref('');
 const submitting = ref(false);
 
-const btnLabel = computed(() => (isMockAuthEnabled() ? '进入应用（开发模式）' : '注册并登录'));
+const btnLabel = computed(() => {
+  void locale.value;
+  return isMockAuthEnabled() ? t('register.btn_mock') : t('register.btn');
+});
 
-const mockAuthHint = computed(() =>
-  isMockAuthEnabled()
-    ? '已开启 VITE_USE_MOCK_AUTH：与登录页相同，可直接进入主流程。'
-    : ''
-);
+const mockAuthHint = computed(() => {
+  void locale.value;
+  return isMockAuthEnabled() ? t('register.mock_hint') : '';
+});
 
 function enterDevMode() {
   uni.setStorageSync(TOKEN_KEY, DEV_MOCK_TOKEN);
-  uni.showToast({ title: '开发模式：未连接真实登录接口', icon: 'none' });
+  uni.showToast({ title: t('register.toast_dev'), icon: 'none' });
   uni.switchTab({ url: '/pages/dashboard/index' });
 }
 
@@ -98,7 +101,7 @@ async function submit() {
     return;
   }
   if (!openId.value.trim()) {
-    uni.showToast({ title: '请输入 openId', icon: 'none' });
+    uni.showToast({ title: t('login.toast_need_openid'), icon: 'none' });
     return;
   }
   submitting.value = true;
@@ -111,19 +114,19 @@ async function submit() {
     if (avatar) body.avatarUrl = avatar;
     const res = await authLogin(body);
     if (!res?.token) {
-      uni.showToast({ title: '响应缺少 token', icon: 'none' });
+      uni.showToast({ title: t('register.toast_no_token'), icon: 'none' });
       return;
     }
     uni.setStorageSync(TOKEN_KEY, res.token);
-    uni.showToast({ title: '注册成功', icon: 'none' });
+    uni.showToast({ title: t('register.toast_ok'), icon: 'none' });
     uni.switchTab({ url: '/pages/dashboard/index' });
   } catch (e) {
     if (e instanceof ApiError && e.code === 'NETWORK') {
       uni.showModal({
-        title: '无法连接后端',
-        content: '是否使用开发模式进入？',
-        confirmText: '开发模式',
-        cancelText: '取消',
+        title: t('register.modal_backend_title'),
+        content: t('register.modal_backend_content'),
+        confirmText: t('login.modal_dev'),
+        cancelText: t('common.cancel'),
         success(res) {
           if (res.confirm) enterDevMode();
         },
@@ -131,7 +134,7 @@ async function submit() {
       return;
     }
     uni.showToast({
-      title: formatApiFailure(e, '注册失败'),
+      title: formatApiFailure(e, t('register.fail')),
       icon: 'none',
     });
   } finally {

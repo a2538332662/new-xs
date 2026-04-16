@@ -2,7 +2,7 @@
   <view class="page">
     <view class="header">
       <view class="icon_btn" @click="back"><text>‹</text></view>
-      <text class="head_title font-headline">大模型与 API</text>
+      <text class="head_title font-headline">{{ t('dc.title') }}</text>
       <view class="icon_btn" />
     </view>
 
@@ -12,17 +12,16 @@
       </view>
 
       <view v-if="alreadyActivated && !loadErr" class="banner_ok">
-        <text class="banner_ok_title">已开通（服务端保存）</text>
-        <text class="banner_ok_sub">同一账号只需开通一次。退出登录后再用相同 openId 登录，无需重复开通即可聊天（需设备仍绑定在本账号）。</text>
+        <text class="banner_ok_title">{{ t('dc.banner_ok_title') }}</text>
+        <text class="banner_ok_sub">{{ t('dc.banner_ok_sub') }}</text>
       </view>
 
       <view class="card">
-        <text class="title">账号能力</text>
-        <text class="hint card_hint"
-          >未开通时聊天会被后端前置拦截；测试期可用 mock 开通写入固定配置并同步到已绑定设备。</text>
-        <text class="mono">状态：{{ capabilityStatus }}</text>
-        <text class="mono">聊天：{{ chatEnabled ? '已开通' : '未开通（NO_KEY）' }}</text>
-        <text v-if="masked" class="masked">API Key 脱敏：{{ masked }}</text>
+        <text class="title">{{ t('dc.section_capability') }}</text>
+        <text class="hint card_hint">{{ t('dc.card_hint') }}</text>
+        <text class="mono">{{ t('dc.status_label') }}{{ capabilityStatus }}</text>
+        <text class="mono">{{ t('dc.chat_label') }}{{ chatEnabled ? t('dc.chat_on') : t('dc.chat_off') }}</text>
+        <text v-if="masked" class="masked">{{ t('dc.masked_prefix') }}{{ masked }}</text>
         <text v-if="llmDisplay" class="masked">llmModel：{{ llmDisplay }}</text>
         <text v-if="chatModelDisplay" class="mono">chatModel：{{ chatModelDisplay }}</text>
         <text v-if="imageModelDisplay" class="mono">imageModel：{{ imageModelDisplay }}</text>
@@ -34,13 +33,13 @@
       </view>
 
       <view class="card">
-        <text class="title">当前设备</text>
-        <text class="mono">{{ deviceUuid || '未选择（请先在设备页加载列表）' }}</text>
+        <text class="title">{{ t('dc.section_device') }}</text>
+        <text class="mono">{{ deviceUuid || t('dc.no_device') }}</text>
       </view>
 
       <view class="card">
-        <text class="title">测试开通能力</text>
-        <text class="hint">联调接口 POST /api/account/mock/activate-key，字段与联调面板一致；已开通时可在此更新。生产应走正式开通流程。</text>
+        <text class="title">{{ t('dc.section_activate') }}</text>
+        <text class="hint">{{ t('dc.activate_hint') }}</text>
         <view class="field_plain">
           <text class="lbl">mockApiKey</text>
           <view class="field field_tight">
@@ -58,19 +57,19 @@
         </view>
         <view class="field_plain">
           <text class="lbl">mockChatModel</text>
-          <input v-model="chatModel" class="inp_plain" placeholder="可空，默认复用 mockLlmModel" />
+          <input v-model="chatModel" class="inp_plain" :placeholder="t('dc.ph_chat_model')" />
         </view>
         <view class="field_plain">
           <text class="lbl">mockImageModel</text>
-          <input v-model="imageModel" class="inp_plain" placeholder="例如 minimax/MiniMax-VL-01" />
+          <input v-model="imageModel" class="inp_plain" :placeholder="t('dc.ph_image_model')" />
         </view>
         <view class="field_plain">
           <text class="lbl">mockImageGenerationModel</text>
-          <input v-model="imageGenerationModel" class="inp_plain" placeholder="例如 minimax/image-01" />
+          <input v-model="imageGenerationModel" class="inp_plain" :placeholder="t('dc.ph_image_gen')" />
         </view>
         <view class="field_plain">
           <text class="lbl">mockVideoGenerationModel</text>
-          <input v-model="videoGenerationModel" class="inp_plain" placeholder="例如 provider/video-model" />
+          <input v-model="videoGenerationModel" class="inp_plain" :placeholder="t('dc.ph_video')" />
         </view>
         <view class="field_plain">
           <text class="lbl">mockProviderBaseUrl</text>
@@ -78,22 +77,22 @@
         </view>
         <view class="field_plain">
           <text class="lbl">mockProviderApiType</text>
-          <input v-model="providerApiType" class="inp_plain" placeholder="openai-completions 或 anthropic-messages" />
+          <input v-model="providerApiType" class="inp_plain" :placeholder="t('dc.ph_api_type')" />
         </view>
         <view class="field_plain">
           <text class="lbl">mockProviderApiKey</text>
-          <input v-model="providerApiKey" class="inp_plain" placeholder="可空，默认复用 mockApiKey" />
+          <input v-model="providerApiKey" class="inp_plain" :placeholder="t('dc.ph_provider_key')" />
         </view>
         <view class="field_plain">
           <text class="lbl">mockProviderApiKeyEnv</text>
-          <input v-model="providerApiKeyEnv" class="inp_plain" placeholder="可空" />
+          <input v-model="providerApiKeyEnv" class="inp_plain" :placeholder="t('dc.ph_empty')" />
         </view>
       </view>
 
       <view class="btn_row">
-        <view class="btn_secondary" @click="load"><text>查询能力</text></view>
+        <view class="btn_secondary" @click="load"><text>{{ t('dc.query') }}</text></view>
         <view class="btn_primary btn_primary_inline" @click="activate">
-          <text>{{ saving ? '提交中…' : activateBtnLabel }}</text>
+          <text>{{ saving ? t('dc.saving') : activateBtnLabel }}</text>
         </view>
       </view>
     </view>
@@ -102,6 +101,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { locale, t } from '@/locale/appLocale';
 import { onShow } from '@dcloudio/uni-app';
 import {
   getAccountCapability,
@@ -146,9 +146,10 @@ const saving = ref(false);
 /** 以后端 chatEnabled 为准，兼容不同 capabilityStatus 文案 */
 const alreadyActivated = computed(() => !loadErr.value && chatEnabled.value);
 
-const activateBtnLabel = computed(() =>
-  alreadyActivated.value ? '更新配置并下发' : '开通并下发'
-);
+const activateBtnLabel = computed(() => {
+  void locale.value;
+  return alreadyActivated.value ? t('dc.activate_update') : t('dc.activate_new');
+});
 
 function back() {
   uni.navigateBack({ delta: 1 });
@@ -201,7 +202,7 @@ async function load() {
     chatEnabled.value = !!cap.chatEnabled;
     applyCapabilityToForm(cap);
   } catch (e) {
-    loadErr.value = e instanceof ApiError ? e.message : '加载能力失败';
+    loadErr.value = e instanceof ApiError ? e.message : t('dc.load_fail');
     capabilityStatus.value = '—';
     chatEnabled.value = false;
     baseUrlDisplay.value = '';
@@ -216,11 +217,11 @@ async function load() {
 
 async function activate() {
   if (!apiKeyInput.value.trim()) {
-    uni.showToast({ title: '请填写 apiKey', icon: 'none' });
+    uni.showToast({ title: t('dc.toast_need_key'), icon: 'none' });
     return;
   }
   if (!llmModel.value.trim()) {
-    uni.showToast({ title: '请填写 llmModel', icon: 'none' });
+    uni.showToast({ title: t('dc.toast_need_llm'), icon: 'none' });
     return;
   }
   saving.value = true;
@@ -254,20 +255,20 @@ async function activate() {
         const sid = (sess.sessionId || '').trim();
         if (sid) {
           uni.setStorageSync(chatSessionStorageKey(dev), sid);
-          sessionSuffix = '，会话已就绪';
+          sessionSuffix = t('dc.session_ready');
         }
       } catch {
-        sessionSuffix = '，获取会话失败';
+        sessionSuffix = t('dc.session_fail');
       }
     }
     uni.showToast({
-      title: `已开通（同步设备 ${res.syncedDeviceCount ?? 0}）${sessionSuffix}`,
+      title: `${t('dc.activate_ok', { count: String(res.syncedDeviceCount ?? 0) })}${sessionSuffix}`,
       icon: 'none',
       duration: sessionSuffix ? 2500 : 2000,
     });
   } catch (e) {
     uni.showToast({
-      title: formatApiFailure(e, '开通失败'),
+      title: formatApiFailure(e, t('dc.activate_fail')),
       icon: 'none',
     });
   } finally {

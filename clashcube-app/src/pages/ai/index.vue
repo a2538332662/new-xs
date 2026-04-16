@@ -11,7 +11,7 @@
           </view>
           <view>
             <text class="title font-headline">ClawOS AI</text>
-            <text class="status">{{ headerStatus }}</text>
+            <text class="status">{{ headerStatusLabel }}</text>
           </view>
         </view>
       </view>
@@ -60,7 +60,7 @@
                       class="att_link"
                       @click="openPreviewUrl(att.preview_url)"
                     >
-                      <text>查看附件</text>
+                      <text>{{ t('ai.view_attachment') }}</text>
                     </view>
                   </view>
                 </template>
@@ -87,8 +87,8 @@
     <view class="input_wrap">
       <view v-if="selectedImage" class="preview">
         <image class="preview_img" :src="selectedImage" mode="aspectFill" />
-        <text v-if="uploadingReference" class="preview_tip">上传参考图中...</text>
-        <text v-else-if="referenceMediaId" class="preview_tip">参考图已上传</text>
+        <text v-if="uploadingReference" class="preview_tip">{{ t('ai.uploading_ref') }}</text>
+        <text v-else-if="referenceMediaId" class="preview_tip">{{ t('ai.ref_uploaded') }}</text>
         <view class="preview_x" @click="clearSelectedImage()">
           <view class="preview_x_icon">
             <CcIcon name="plus" :size="14" color="#fff" />
@@ -102,22 +102,22 @@
           @click="onStatusChip"
         >
           <CcIcon name="info" :size="14" color="var(--primary)" />
-          <text>状态</text>
+          <text>{{ t('ai.chip_status') }}</text>
         </view>
         <view class="chip chip_row">
           <CcIcon name="brain" :size="14" color="var(--primary)" />
-          <text>思考</text>
+          <text>{{ t('ai.chip_think') }}</text>
         </view>
         <view :class="['chip', 'chip_row', !streaming ? 'chip_dis' : '']" @click="stop">
           <CcIcon name="square" :size="12" color="#ef4444" :filled="true" />
-          <text>停止</text>
+          <text>{{ t('ai.chip_stop') }}</text>
         </view>
         <view
           :class="['chip', 'chip_row', !sseStopEnabled ? 'chip_dis' : '']"
           @click="stopSseOnly"
         >
           <CcIcon name="log-out" :size="12" color="#64748b" />
-          <text>停止SSE</text>
+          <text>{{ t('ai.chip_stop_sse') }}</text>
         </view>
       </view>
 
@@ -145,13 +145,13 @@
       <view class="menu_sheet" @click.stop>
         <view class="menu_card">
           <view class="menu_head">
-            <text class="menu_session">{{ headerDevice }}</text>
-            <text class="menu_title">本地会话操作</text>
-            <text class="menu_sub">仅影响本机缓存，不会删除云端会话历史。</text>
+            <text class="menu_session">{{ headerDeviceLabel }}</text>
+            <text class="menu_title">{{ t('ai.menu_session_local') }}</text>
+            <text class="menu_sub">{{ t('ai.menu_sub') }}</text>
           </view>
-          <view class="menu_danger" @click="clearHistory">删除本地聊天记录</view>
+          <view class="menu_danger" @click="clearHistory">{{ t('ai.menu_clear') }}</view>
         </view>
-        <view class="menu_btn" @click="closeMenu">取消</view>
+        <view class="menu_btn" @click="closeMenu">{{ t('ai.menu_cancel') }}</view>
       </view>
     </view>
     <view v-if="showSseDebugPanel" class="dbg_panel">
@@ -193,18 +193,34 @@ import {
   type ChatAttachmentPayload,
   type ChatReplyPayload,
 } from '@/utils/chatStream';
+import { locale, syncTabBarTexts, t } from '@/locale/appLocale';
 
 const enterClass = useTabPageEnter();
 const { avatarSrc: userAvatarSrc, initialLetter: userInitialLetter, refreshAuthProfile } = useAuthProfile();
 
-const headerDevice = ref('未选择设备');
-const headerStatus = ref('未绑定设备');
+const rawHeaderDevice = ref('');
 const chatEnabled = ref(true);
+
+const headerDeviceLabel = computed(() => {
+  void locale.value;
+  const d = rawHeaderDevice.value.trim();
+  return d || t('ai.headerNoDevice');
+});
+
+const headerStatusLabel = computed(() => {
+  void locale.value;
+  void chatEnabled.value;
+  void rawHeaderDevice.value;
+  if (!rawHeaderDevice.value.trim()) return t('ai.statusUnbound');
+  if (!chatEnabled.value) return t('ai.statusNoChat');
+  return t('ai.statusReady');
+});
 
 const inputDisabled = computed(() => streaming.value || !chatEnabled.value);
 const inputPlaceholder = computed(() => {
-  if (!chatEnabled.value) return '请先开通 API Key 能力';
-  return '问问 ClawOS...';
+  void locale.value;
+  if (!chatEnabled.value) return t('ai.placeholder_no_key');
+  return t('ai.placeholder_input');
 });
 
 async function refreshCapability() {
@@ -221,20 +237,15 @@ async function refreshCapability() {
 }
 
 onShow(() => {
+  syncTabBarTexts();
   pushDebug('onShow');
   switchChatHistoryScopeIfNeeded();
   void closeLongLivedSseIfStorageOutOfSync();
   void refreshAuthProfile();
-  const d = getCurrentDeviceUuid();
-  headerDevice.value = d || '未选择设备';
+  rawHeaderDevice.value = getCurrentDeviceUuid() || '';
   void (async () => {
     await refreshCapability();
-    const cur = getCurrentDeviceUuid();
-    if (!cur) headerStatus.value = '未绑定设备';
-    else if (!chatEnabled.value) headerStatus.value = '未开通聊天';
-    else {
-      headerStatus.value = '已选设备';
-    }
+    rawHeaderDevice.value = getCurrentDeviceUuid() || '';
   })();
   scrollChatToBottom();
   setTimeout(() => scrollChatToBottom(), 120);
@@ -564,7 +575,7 @@ function openPreviewUrl(url: string) {
   }
   uni.setClipboardData({
     data: u,
-    success: () => uni.showToast({ title: '链接已复制', icon: 'none' }),
+    success: () => uni.showToast({ title: t('ai.toast_link_copied'), icon: 'none' }),
   });
 }
 
@@ -714,7 +725,7 @@ function seed() {
     {
       id: nowId(),
       role: 'model',
-      text: '你好！我是 ClawOS 智能助手。我可以帮您管理设备、解答疑问或进行创意协作。今天有什么可以帮您的吗？',
+      text: t('ai.welcome'),
       ts: Date.now(),
     },
   ] as Msg[];
@@ -822,10 +833,10 @@ function pickImage() {
         selectedImageSize.value = typeof f?.size === 'number' ? f.size : undefined;
         try {
           await uploadReferenceFromSelectedImage(path);
-          uni.showToast({ title: '参考图片上传完成', icon: 'none' });
+          uni.showToast({ title: t('ai.toast_ref_done'), icon: 'none' });
         } catch (e) {
           clearSelectedImage();
-          uni.showToast({ title: e instanceof Error ? e.message : '图片上传失败', icon: 'none' });
+          uni.showToast({ title: e instanceof Error ? e.message : t('ai.toast_ref_fail'), icon: 'none' });
         } finally {
           uploadingReference.value = false;
         }
@@ -891,7 +902,7 @@ async function ensureChatSessionId(device: string): Promise<string> {
   if (sid) return sid;
   const sess = await getChatSession(device);
   const resolved = (sess.sessionId || '').trim();
-  if (!resolved) throw new Error('获取设备会话失败');
+  if (!resolved) throw new Error(t('ai.err_session'));
   try {
     uni.setStorageSync(chatSessionStorageKey(device), resolved);
   } catch {
@@ -902,7 +913,7 @@ async function ensureChatSessionId(device: string): Promise<string> {
 
 async function uploadReferenceFromSelectedImage(path: string): Promise<void> {
   const device = getCurrentDeviceUuid();
-  if (!device) throw new Error('请先在设备页绑定并选择设备');
+  if (!device) throw new Error(t('ai.err_need_device'));
   const imageName = selectedImageName.value || inferImageName(path);
   const imageSize = await resolveImageSize(path);
   const sessionId = await ensureChatSessionId(device);
@@ -946,13 +957,13 @@ function stop() {
   roundStructuredPayloadSeen.value = false;
   currentRoundRequestMsgId.value = '';
   sseTargetAssistantId.value = null;
-  messages.value.push({ id: nowId(), role: 'model', text: '已停止生成。', ts: Date.now() });
+  messages.value.push({ id: nowId(), role: 'model', text: t('ai.stopped_text'), ts: Date.now() });
 }
 
 /** 仅断开长连接 SSE，不删会话；下一条消息会重新建连。会结束当前「等待回复」状态。 */
 function stopSseOnly() {
   if (!sseStopEnabled.value) {
-    uni.showToast({ title: '当前无 SSE / 重连任务', icon: 'none' });
+    uni.showToast({ title: t('ai.toast_no_sse'), icon: 'none' });
     return;
   }
   sseManualStop.value = true;
@@ -974,14 +985,14 @@ function stopSseOnly() {
   roundStructuredPayloadSeen.value = false;
   currentRoundRequestMsgId.value = '';
   sseTargetAssistantId.value = null;
-  uni.showToast({ title: '已停止 SSE', icon: 'none' });
+  uni.showToast({ title: t('ai.toast_sse_stopped'), icon: 'none' });
 }
 
 function onStatusChip() {
   if (!statusChipEnabled.value) return;
   const device = getCurrentDeviceUuid();
   if (!device) {
-    uni.showToast({ title: '请先在设备页绑定并选择设备', icon: 'none' });
+    uni.showToast({ title: t('ai.err_need_device'), icon: 'none' });
     return;
   }
   void send('/status');
@@ -1005,17 +1016,17 @@ async function send(presetOrIgnored?: unknown) {
   if (sendStartLock.value) return;
   const preset = parseSendPreset(presetOrIgnored);
   const text = (preset ?? input.value).trim();
-  const displayText = text === '/status' ? '查询状态' : text;
+  const displayText = text === '/status' ? t('ai.display_status') : text;
   currentRoundIsStatus.value = text === '/status';
   const fromInput = preset === undefined;
   if (fromInput && !canSend.value) return;
   if (!fromInput) {
     if (streaming.value) {
-      uni.showToast({ title: '请等待当前回复结束', icon: 'none' });
+      uni.showToast({ title: t('ai.toast_wait_reply'), icon: 'none' });
       return;
     }
     if (!chatEnabled.value) {
-      uni.showToast({ title: '请先开通 API Key（设置 → 大模型与 API）', icon: 'none' });
+      uni.showToast({ title: t('ai.toast_need_api'), icon: 'none' });
       return;
     }
   }
@@ -1023,21 +1034,21 @@ async function send(presetOrIgnored?: unknown) {
   const refMediaId = referenceMediaId.value.trim();
   if (!text && !img) return;
   if (img && uploadingReference.value) {
-    uni.showToast({ title: '参考图上传中，请稍候', icon: 'none' });
+    uni.showToast({ title: t('ai.toast_ref_uploading'), icon: 'none' });
     return;
   }
   if (img && !refMediaId) {
-    uni.showToast({ title: '参考图未上传完成，请重选图片', icon: 'none' });
+    uni.showToast({ title: t('ai.toast_ref_incomplete'), icon: 'none' });
     return;
   }
 
   const device = getCurrentDeviceUuid();
   if (!device) {
-    uni.showToast({ title: '请先在设备页绑定并选择设备', icon: 'none' });
+    uni.showToast({ title: t('ai.err_need_device'), icon: 'none' });
     return;
   }
   if (!chatEnabled.value) {
-    uni.showToast({ title: '请先开通 API Key（设置 → 大模型与 API）', icon: 'none' });
+    uni.showToast({ title: t('ai.toast_need_api'), icon: 'none' });
     return;
   }
   sendStartLock.value = true;
@@ -1180,7 +1191,7 @@ async function send(presetOrIgnored?: unknown) {
       await Promise.race([
         roundWait,
         new Promise<void>((_, rej) =>
-          setTimeout(() => rej(new Error('等待模型回复超时')), 300_000)
+          setTimeout(() => rej(new Error(t('ai.err_timeout'))), 300_000)
         ),
       ]);
     } catch (e) {
@@ -1198,7 +1209,7 @@ async function send(presetOrIgnored?: unknown) {
     const idx = messages.value.findIndex((m) => m.id === assistantId);
     if (idx >= 0) {
       const row = messages.value[idx];
-      row.text = formatApiFailure(e, e instanceof Error ? e.message : '请求失败');
+      row.text = formatApiFailure(e, e instanceof Error ? e.message : t('ai.err_request'));
       pushDebug(`error ${row.text.slice(0, 120)}`);
     }
   } finally {
@@ -1239,7 +1250,7 @@ function scheduleSseReconnect(device: string, sessionId: string) {
     return;
   }
   if (sseReconnectAttempt.value >= MAX_SSE_RECONNECT) {
-    uni.showToast({ title: 'SSE 多次断线，请再发一条消息重连', icon: 'none' });
+    uni.showToast({ title: t('ai.toast_sse_retry'), icon: 'none' });
     return;
   }
   const attempt = sseReconnectAttempt.value;

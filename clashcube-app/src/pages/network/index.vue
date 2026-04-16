@@ -2,60 +2,60 @@
   <view class="page">
     <view class="header">
       <view class="icon_btn" @click="back"><text>‹</text></view>
-      <text class="head_title font-headline">网络设置</text>
+      <text class="head_title font-headline">{{ t('network.title') }}</text>
       <view class="icon_btn" />
     </view>
 
     <view class="content">
       <view class="card">
-        <text class="title font-headline">绑定设备</text>
-        <text class="desc">输入或扫描设备二维码中的 deviceUuid，将设备绑定到当前账号。</text>
+        <text class="title font-headline">{{ t('network.bind_title') }}</text>
+        <text class="desc">{{ t('network.bind_desc') }}</text>
         <view class="field">
-          <text class="label">deviceUuid</text>
+          <text class="label">{{ t('network.label_uuid') }}</text>
           <view class="inp_wrap inp_row">
-            <input v-model="bindUuid" class="inp inp_flex" placeholder="例如 00:16:96:ee:70:22" />
+            <input v-model="bindUuid" class="inp inp_flex" placeholder="00:16:96:ee:70:22" />
             <view class="scan_btn" @click="scanUuid">
-              <text class="scan_ico">扫码</text>
+              <text class="scan_ico">{{ t('network.scan') }}</text>
             </view>
           </view>
         </view>
         <view class="btn_scan" @click="scanUuid">
-          <text>{{ scanning ? '正在调起相机…' : '扫一扫填入' }}</text>
+          <text>{{ scanning ? t('network.scanning') : t('network.scan_fill') }}</text>
         </view>
         <view class="field">
-          <text class="label">设备名称（可选）</text>
+          <text class="label">{{ t('network.label_name') }}</text>
           <view class="inp_wrap">
-            <input v-model="deviceName" class="inp" placeholder="例如客厅网关" />
+            <input v-model="deviceName" class="inp" :placeholder="t('network.ph_name')" />
           </view>
         </view>
-        <view class="btn_secondary" @click="doBind"><text>{{ binding ? '绑定中…' : '绑定到账号' }}</text></view>
+        <view class="btn_secondary" @click="doBind"><text>{{ binding ? t('network.binding') : t('network.bind_btn') }}</text></view>
       </view>
 
       <view class="card">
-        <text class="title font-headline">Wi‑Fi 配网</text>
-        <text class="desc">选择热点并输入密码（Mock）。</text>
+        <text class="title font-headline">{{ t('network.wifi_title') }}</text>
+        <text class="desc">{{ t('network.wifi_desc') }}</text>
 
         <view class="field">
-          <text class="label">热点名称</text>
+          <text class="label">{{ t('network.label_ssid') }}</text>
           <view class="inp_wrap">
-            <input v-model="ssid" class="inp" placeholder="例如：HomeWiFi" />
+            <input v-model="ssid" class="inp" :placeholder="t('network.ph_ssid')" />
           </view>
         </view>
         <view class="field">
-          <text class="label">密码</text>
+          <text class="label">{{ t('network.label_pwd') }}</text>
           <view class="inp_wrap">
-            <input v-model="pwd" class="inp" :password="!show" placeholder="请输入 Wi‑Fi 密码" />
+            <input v-model="pwd" class="inp" :password="!show" :placeholder="t('network.ph_pwd')" />
             <view class="eye" @click="show=!show"><text>{{ show ? '🙈' : '👁' }}</text></view>
           </view>
         </view>
 
-        <view class="btn_primary" @click="connect"><text>开始连接（Mock）</text><text class="chev">›</text></view>
+        <view class="btn_primary" @click="connect"><text>{{ t('network.connect_mock') }}</text><text class="chev">›</text></view>
       </view>
 
       <view class="card muted">
-        <text class="muted_title">提示</text>
-        <view class="li"><text>•</text><text>建议使用 2.4GHz Wi‑Fi 热点</text></view>
-        <view class="li"><text>•</text><text>连接期间保持设备靠近路由器</text></view>
+        <text class="muted_title">{{ t('network.tips_title') }}</text>
+        <view class="li"><text>•</text><text>{{ t('network.tip_24g') }}</text></view>
+        <view class="li"><text>•</text><text>{{ t('network.tip_near') }}</text></view>
       </view>
     </view>
   </view>
@@ -65,6 +65,7 @@
 import { ref } from 'vue';
 import { deviceBind, setCurrentDeviceUuid } from '@/api/device';
 import { formatApiFailure } from '@/utils/ApiError';
+import { t } from '@/locale/appLocale';
 
 const bindUuid = ref('');
 const deviceName = ref('');
@@ -80,10 +81,10 @@ function back() {
 
 /** 将扫码内容规整为 deviceUuid（支持纯文本、URL 查询参数、路径末段、JSON） */
 function normalizeDeviceUuidFromScan(raw: string): string {
-  const t = raw.trim();
-  if (!t) return '';
+  const s = raw.trim();
+  if (!s) return '';
   try {
-    const u = new URL(t);
+    const u = new URL(s);
     const q =
       u.searchParams.get('deviceUuid') ||
       u.searchParams.get('device_uuid') ||
@@ -96,13 +97,13 @@ function normalizeDeviceUuidFromScan(raw: string): string {
     /* 非 URL */
   }
   try {
-    const j = JSON.parse(t) as Record<string, unknown>;
+    const j = JSON.parse(s) as Record<string, unknown>;
     const id = j.deviceUuid ?? j.device_uuid ?? j.uuid;
     if (typeof id === 'string' && id.trim()) return id.trim();
   } catch {
     /* 非 JSON */
   }
-  return t;
+  return s;
 }
 
 function scanUuid() {
@@ -114,17 +115,17 @@ function scanUuid() {
     success(res) {
       const out = normalizeDeviceUuidFromScan(String(res.result || ''));
       if (!out) {
-        uni.showToast({ title: '未识别到设备 ID', icon: 'none' });
+        uni.showToast({ title: t('network.toast_no_id'), icon: 'none' });
         return;
       }
       bindUuid.value = out;
-      uni.showToast({ title: '已填入', icon: 'none' });
+      uni.showToast({ title: t('network.toast_filled'), icon: 'none' });
     },
     fail(err) {
       const msg = err.errMsg || '';
       if (msg.includes('cancel') || msg.includes('取消')) return;
       uni.showToast({
-        title: '扫码不可用时可手动输入（H5 需 HTTPS 或换微信小程序）',
+        title: t('network.scan_fail'),
         icon: 'none',
         duration: 2800,
       });
@@ -137,7 +138,7 @@ function scanUuid() {
 async function doBind() {
   const u = bindUuid.value.trim();
   if (!u) {
-    uni.showToast({ title: '请输入 deviceUuid', icon: 'none' });
+    uni.showToast({ title: t('network.toast_need_uuid'), icon: 'none' });
     return;
   }
   binding.value = true;
@@ -147,13 +148,13 @@ async function doBind() {
       ...(deviceName.value.trim() ? { deviceName: deviceName.value.trim() } : {}),
     });
     setCurrentDeviceUuid(u);
-    uni.showToast({ title: '绑定成功', icon: 'none' });
+    uni.showToast({ title: t('network.toast_bind_ok'), icon: 'none' });
     bindUuid.value = '';
     deviceName.value = '';
     setTimeout(() => uni.navigateBack(), 400);
   } catch (e) {
     uni.showToast({
-      title: formatApiFailure(e, '绑定失败'),
+      title: formatApiFailure(e, t('common.bindFailed')),
       icon: 'none',
     });
   } finally {
@@ -161,7 +162,8 @@ async function doBind() {
   }
 }
 function connect() {
-  uni.showToast({ title: `已提交配网（Mock）: ${ssid.value || '未填写'}`, icon: 'none' });
+  const label = ssid.value.trim() || t('common.notFilled');
+  uni.showToast({ title: t('network.mock_connect', { ssid: label }), icon: 'none' });
 }
 </script>
 
@@ -191,4 +193,3 @@ function connect() {
 .muted_title{font-size:11px;font-weight:900;color:#94A3B8;letter-spacing:.18em;text-transform:uppercase;}
 .li{display:flex;gap:10px;align-items:center;margin-top:10px;color:var(--onSurface);font-size:13px;font-weight:700;}
 </style>
-

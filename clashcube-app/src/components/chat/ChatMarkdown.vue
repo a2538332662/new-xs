@@ -77,7 +77,7 @@
       <view v-else-if="b.type === 'code'" class="md_fence">
         <view class="md_fence_head">
           <text class="md_fence_lang">{{ fenceLangLabel(b.lang) }}</text>
-          <text class="md_fence_copy" @click.stop="copyCode(b.body)">复制</text>
+          <text class="md_fence_copy" @click.stop="copyCode(b.body)">{{ t('common.md_copy') }}</text>
         </view>
         <view class="md_fence_body">
           <text class="md_fence_pre" user-select>{{ b.body }}</text>
@@ -105,6 +105,7 @@ import {
   type InlineSeg,
   type MdBlock,
 } from '@/utils/chatMarkdown';
+import { t } from '@/locale/appLocale';
 
 const props = defineProps<{ text: string }>();
 
@@ -133,7 +134,7 @@ function copyCode(body: string) {
   uni.setClipboardData({
     data: body,
     success() {
-      uni.showToast({ title: '已复制', icon: 'none' });
+      uni.showToast({ title: t('common.md_copied'), icon: 'none' });
     },
   });
 }
@@ -141,7 +142,7 @@ function copyCode(body: string) {
 function openLink(href: string) {
   const u = href.trim();
   if (!isSafeMarkdownHref(u)) {
-    uni.showToast({ title: '仅支持 http(s) 链接', icon: 'none' });
+    uni.showToast({ title: t('common.md_bad_link'), icon: 'none' });
     return;
   }
   // #ifdef H5
@@ -151,7 +152,7 @@ function openLink(href: string) {
   uni.setClipboardData({
     data: u,
     success() {
-      uni.showToast({ title: '链接已复制', icon: 'none' });
+      uni.showToast({ title: t('common.md_link_copied'), icon: 'none' });
     },
   });
   // #endif

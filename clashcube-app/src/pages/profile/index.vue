@@ -2,7 +2,7 @@
   <view class="page">
     <view class="header">
       <view class="icon_btn" @click="back"><text>‹</text></view>
-      <text class="head_title font-headline">个人信息</text>
+      <text class="head_title font-headline">{{ t('prof.title') }}</text>
       <view class="icon_btn" />
     </view>
 
@@ -24,8 +24,8 @@
       </view>
 
       <view class="card muted">
-        <text class="muted_title">登录活动</text>
-        <text class="login_note">{{ LOGIN_ACTIVITY_HINT }}</text>
+        <text class="muted_title">{{ t('prof.activity') }}</text>
+        <text class="login_note">{{ t('prof.hint') }}</text>
       </view>
     </view>
   </view>
@@ -34,10 +34,7 @@
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app';
 import { useAuthProfile } from '@/composables/useAuthProfile';
-
-/** 后端暂无登录审计接口时，避免展示虚构设备/地点记录 */
-const LOGIN_ACTIVITY_HINT =
-  '登录设备、地点与历史会话记录需服务端提供接口后展示；当前版本不生成虚构记录。';
+import { t } from '@/locale/appLocale';
 
 const { avatarSrc, displayName, initialLetter, subLine, refreshAuthProfile } = useAuthProfile();
 

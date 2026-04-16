@@ -6,7 +6,7 @@
           <CcIcon name="arrow-left" :size="22" color="#2563eb" />
         </view>
       </view>
-      <text class="title_center font-headline">设置</text>
+      <text class="title_center font-headline">{{ t('settings.title') }}</text>
       <view class="header_side header_side_r">
         <text class="logo_mark font-headline">ClawOS</text>
       </view>
@@ -25,7 +25,7 @@
           <text class="profile_name">{{ displayName }}</text>
           <text class="profile_role">{{ subLine }}</text>
         </view>
-        <text class="profile_edit" @click="goProfile">编辑</text>
+        <text class="profile_edit" @click="goProfile">{{ t('settings.profile_edit') }}</text>
       </view>
 
       <view class="list">
@@ -34,7 +34,7 @@
             <view class="row_icon">
               <CcIcon name="user" :size="22" color="#334155" />
             </view>
-            <text class="row_t">个人资料</text>
+            <text class="row_t">{{ t('settings.row_profile') }}</text>
           </view>
           <CcIcon name="chevron-right" :size="20" color="#94a3b8" />
         </view>
@@ -44,7 +44,7 @@
             <view class="row_icon">
               <CcIcon name="refresh-cw" :size="22" color="#334155" />
             </view>
-            <text class="row_t">固件更新</text>
+            <text class="row_t">{{ t('settings.row_firmware') }}</text>
           </view>
           <view class="row_r">
             <text class="badge_new">NEW</text>
@@ -58,8 +58,8 @@
               <CcIcon name="globe" :size="22" color="#334155" />
             </view>
             <view class="col">
-              <text class="row_t">语言设置</text>
-              <text class="row_sub">简体中文</text>
+              <text class="row_t">{{ t('settings.row_language') }}</text>
+              <text class="row_sub">{{ currentLangLabel }}</text>
             </view>
           </view>
           <CcIcon name="chevron-right" :size="20" color="#94a3b8" />
@@ -71,8 +71,8 @@
               <CcIcon name="brain" :size="22" color="#334155" />
             </view>
             <view class="col">
-              <text class="row_t">大模型与 API</text>
-              <text class="row_sub">API Key 脱敏展示与下发</text>
+              <text class="row_t">{{ t('settings.row_api') }}</text>
+              <text class="row_sub">{{ t('settings.row_api_sub') }}</text>
             </view>
           </view>
           <CcIcon name="chevron-right" :size="20" color="#94a3b8" />
@@ -83,7 +83,7 @@
             <view class="row_icon">
               <CcIcon name="credit-card" :size="22" color="#334155" />
             </view>
-            <text class="row_t">购买订阅</text>
+            <text class="row_t">{{ t('settings.row_subscription') }}</text>
           </view>
           <CcIcon name="chevron-right" :size="20" color="#94a3b8" />
         </view>
@@ -93,7 +93,7 @@
             <view class="row_icon">
               <CcIcon name="shield" :size="22" color="#334155" />
             </view>
-            <text class="row_t">安全提示</text>
+            <text class="row_t">{{ t('settings.row_security') }}</text>
           </view>
           <CcIcon name="chevron-right" :size="20" color="#94a3b8" />
         </view>
@@ -103,7 +103,7 @@
             <view class="row_icon">
               <CcIcon name="info" :size="22" color="#334155" />
             </view>
-            <text class="row_t">关于 ClawOS</text>
+            <text class="row_t">{{ t('settings.row_about') }}</text>
           </view>
           <CcIcon name="chevron-right" :size="20" color="#94a3b8" />
         </view>
@@ -114,31 +114,37 @@
               <CcIcon name="rotate-ccw" :size="22" color="#b91c1c" />
             </view>
             <view class="col">
-              <text class="row_t row_t_danger">清除本地数据</text>
-              <text class="row_sub">登录、当前设备、聊天缓存（服务端绑定需在后端或重新绑定）</text>
+              <text class="row_t row_t_danger">{{ t('settings.row_clear') }}</text>
+              <text class="row_sub">{{ t('settings.row_clear_sub') }}</text>
             </view>
           </view>
           <CcIcon name="chevron-right" :size="20" color="#94a3b8" />
         </view>
 
-        <view class="row row_logout" @click="goLogin">
-          <CcIcon name="log-out" :size="20" color="#9f1239" />
-          <text class="logout_txt">退出登录</text>
+        <view
+          class="row row_logout"
+          :class="{ row_logout_busy: logoutLoading }"
+          @click="onLogoutClick"
+        >
+          <view v-if="logoutLoading" class="logout_spinner" aria-hidden="true" />
+          <CcIcon v-else name="log-out" :size="20" color="#a30000" />
+          <text class="logout_txt">{{ t('settings.logout') }}</text>
         </view>
-        <text class="logout_hint">仅清除登录令牌与会话标识；保留本地聊天历史与选中设备。切换账号后会按账号自动切换历史记录。</text>
+        <text class="logout_hint">{{ t('settings.logout_hint') }}</text>
       </view>
 
       <view class="footer_block">
-        <text class="device_id">DEVICE UUID: {{ footerDevice || '未绑定' }}</text>
+        <text class="device_id">{{ t('settings.device_uuid') }} {{ footerDevice || t('settings.unbound') }}</text>
       </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { getCurrentDeviceUuid } from '@/api/device';
+import { locale, syncTabBarTexts, t } from '@/locale/appLocale';
 import CcIcon from '@/components/cc/CcIcon.vue';
 import { useAuthProfile } from '@/composables/useAuthProfile';
 import { useTabPageEnter } from '@/composables/useTabPageEnter';
@@ -151,8 +157,15 @@ const enterClass = useTabPageEnter();
 const { avatarSrc, displayName, initialLetter, subLine, refreshAuthProfile } = useAuthProfile();
 
 const footerDevice = ref('');
+const logoutLoading = ref(false);
+/** 退出前展示加载态的时长（毫秒），再清理会话并跳转登录页 */
+const LOGOUT_UI_DELAY_MS = 900;
+
+const currentLangLabel = computed(() => (locale.value === 'en' ? t('language.en') : t('language.zh')));
 
 onShow(() => {
+  syncTabBarTexts();
+  logoutLoading.value = false;
   footerDevice.value = getCurrentDeviceUuid();
   refreshAuthProfile();
 });
@@ -180,22 +193,22 @@ function goSecurity() {
 }
 function confirmResetLocal() {
   uni.showModal({
-    title: '清除本地数据',
-    content: '将删除本机的登录状态、当前选中设备、聊天记录与会话缓存。是否继续？',
-    confirmText: '清除',
+    title: t('settings.clear_title'),
+    content: t('settings.clear_content'),
+    confirmText: t('settings.clear_ok'),
     confirmColor: '#b91c1c',
     success(res) {
       if (!res.confirm) return;
       clearAllClashcubeLocalData();
       footerDevice.value = '';
       refreshAuthProfile();
-      uni.showToast({ title: '已清除', icon: 'none' });
+      uni.showToast({ title: t('settings.clear_toast'), icon: 'none' });
       uni.navigateTo({ url: '/pages/login/index' });
     },
   });
 }
 
-function goLogin() {
+function performLogoutCleanup() {
   try {
     uni.removeStorageSync(TOKEN_KEY);
     clearAuthScope();
@@ -213,7 +226,21 @@ function goLogin() {
   } catch {
     /* ignore */
   }
-  uni.navigateTo({ url: '/pages/login/index' });
+}
+
+function onLogoutClick() {
+  if (logoutLoading.value) return;
+  logoutLoading.value = true;
+  setTimeout(() => {
+    performLogoutCleanup();
+    uni.navigateTo({
+      url: '/pages/login/index',
+      fail() {
+        logoutLoading.value = false;
+        uni.showToast({ title: t('settings.login_nav_fail'), icon: 'none' });
+      },
+    });
+  }, LOGOUT_UI_DELAY_MS);
 }
 </script>
 
@@ -410,19 +437,41 @@ function goLogin() {
 .row_t_danger {
   color: #b91c1c;
 }
-/* 与上方菜单项同一 .list/.row，宽度与圆角、边距随 .content 自适应一致 */
+/* 与示意图一致：浅粉底、深红描边与字色，图标+文案整体居中 */
 .row_logout {
   justify-content: center;
   gap: 8px;
-  padding-top: 15px;
-  padding-bottom: 15px;
-  background: #ffe4e6;
-  border-color: rgba(254, 202, 202, 0.85);
+  padding-top: 14px;
+  padding-bottom: 14px;
+  background: #ffe8e8;
+  border: 1px solid #a30000;
+  border-radius: 24px;
+  box-shadow:
+    0 1px 2px rgba(163, 0, 0, 0.06),
+    0 2px 8px rgba(163, 0, 0, 0.04);
+}
+.row_logout_busy {
+  pointer-events: none;
+  opacity: 0.92;
 }
 .logout_txt {
   font-size: 16px;
   font-weight: 600;
-  color: #9f1239;
+  color: #a30000;
+}
+.logout_spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 2px solid rgba(163, 0, 0, 0.22);
+  border-top-color: #a30000;
+  flex-shrink: 0;
+  animation: logout_spin 0.65s linear infinite;
+}
+@keyframes logout_spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .logout_hint {
   display: block;

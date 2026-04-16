@@ -2,35 +2,35 @@
   <view class="page">
     <view class="header">
       <view class="icon_btn" @click="back"><text>‹</text></view>
-      <text class="head_title font-headline">支付</text>
+      <text class="head_title font-headline">{{ t('pay.title') }}</text>
       <view class="icon_btn" />
     </view>
 
     <view class="content">
       <view class="card">
-        <text class="title font-headline">选择支付方式</text>
+        <text class="title font-headline">{{ t('pay.choose') }}</text>
         <view class="opt" :class="channel==='wechat'?'opt_on':''" @click="channel='wechat'">
-          <text>微信支付</text><text>{{ channel==='wechat' ? '✓' : '' }}</text>
+          <text>{{ t('pay.wechat') }}</text><text>{{ channel==='wechat' ? '✓' : '' }}</text>
         </view>
         <view class="opt" :class="channel==='alipay'?'opt_on':''" @click="channel='alipay'">
-          <text>支付宝</text><text>{{ channel==='alipay' ? '✓' : '' }}</text>
+          <text>{{ t('pay.alipay') }}</text><text>{{ channel==='alipay' ? '✓' : '' }}</text>
         </view>
         <view class="opt" :class="channel==='card'?'opt_on':''" @click="channel='card'">
-          <text>银行卡</text><text>{{ channel==='card' ? '✓' : '' }}</text>
+          <text>{{ t('pay.card') }}</text><text>{{ channel==='card' ? '✓' : '' }}</text>
         </view>
 
         <view class="summary">
-          <text class="sum_label">应付金额{{ periodHint }}</text>
+          <text class="sum_label">{{ t('pay.amount') }}{{ periodHint }}</text>
           <text class="sum_price font-headline">¥{{ displayAmount }}</text>
         </view>
 
-        <view class="btn_primary" @click="pay"><text>确认支付（Mock）</text><text class="chev">›</text></view>
+        <view class="btn_primary" @click="pay"><text>{{ t('pay.confirm_mock') }}</text><text class="chev">›</text></view>
       </view>
 
       <view v-if="paid" class="card ok">
-        <text class="ok_title">支付成功</text>
-        <text class="ok_sub">已开通订阅（Mock）。</text>
-        <view class="btn_secondary" @click="goDashboard">回到设备页</view>
+        <text class="ok_title">{{ t('pay.ok_title') }}</text>
+        <text class="ok_sub">{{ t('pay.ok_sub') }}</text>
+        <view class="btn_secondary" @click="goDashboard">{{ t('pay.back_devices') }}</view>
       </view>
     </view>
   </view>
@@ -39,6 +39,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
+import { locale, t } from '@/locale/appLocale';
 
 const channel = ref<'wechat' | 'alipay' | 'card'>('wechat');
 const paid = ref(false);
@@ -55,7 +56,10 @@ onLoad((q) => {
 });
 
 const displayAmount = computed(() => amount.value.toFixed(2));
-const periodHint = computed(() => (period.value ? `（${period.value}付）` : ''));
+const periodHint = computed(() => {
+  void locale.value;
+  return period.value ? t('pay.period_hint', { period: period.value }) : '';
+});
 
 function back() {
   uni.navigateBack({ delta: 1 });
@@ -63,7 +67,11 @@ function back() {
 function pay() {
   paid.value = true;
   uni.showToast({
-    title: `已支付 ¥${displayAmount.value}（${planId.value}，${channel.value}，Mock）`,
+    title: t('pay.toast_ok', {
+      amount: displayAmount.value,
+      plan: planId.value,
+      channel: channel.value,
+    }),
     icon: 'none',
   });
 }
@@ -92,4 +100,3 @@ function goDashboard() {
 .ok_sub{display:block;margin-top:6px;color:#065F46;font-size:12px;font-weight:700;}
 .btn_secondary{margin-top:12px;border-radius:18px;padding:14px 18px;background:#fff;color:var(--onSurface);font-weight:900;text-align:center;}
 </style>
-

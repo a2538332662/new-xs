@@ -2,6 +2,7 @@ import { computed, ref } from 'vue';
 import type { MeResponse } from '@/api/auth';
 import { authMe } from '@/api/auth';
 import { DEV_MOCK_TOKEN, TOKEN_KEY } from '@/config/api';
+import { locale, t } from '@/locale/appLocale';
 
 const me = ref<MeResponse | null>(null);
 const loading = ref(false);
@@ -24,8 +25,8 @@ function displayFromMe(m: MeResponse): string {
     if (at > 0) return em.slice(0, at);
     return em;
   }
-  if (m.userId != null) return `用户 #${m.userId}`;
-  return '用户';
+  if (m.userId != null) return t('auth.user_id', { id: String(m.userId) });
+  return t('auth.user_default');
 }
 
 export async function refreshAuthProfile(): Promise<void> {
@@ -69,26 +70,30 @@ export function useAuthProfile() {
   });
 
   const displayName = computed(() => {
-    if (noToken.value) return '未登录';
-    if (devMockToken.value) return '开发模式';
-    if (loading.value && !me.value) return '加载中…';
+    void locale.value;
+    if (noToken.value) return t('auth.not_signed_in');
+    if (devMockToken.value) return t('auth.dev_mode');
+    if (loading.value && !me.value) return t('auth.loading');
     if (me.value) return displayFromMe(me.value);
-    return '用户';
+    return t('auth.user_default');
   });
 
   const initialLetter = computed(() => {
+    void locale.value;
+    if (loading.value && !me.value && !devMockToken.value && !noToken.value) return '?';
     const n = displayName.value.trim();
-    if (!n || n === '加载中…') return '?';
+    if (!n) return '?';
     const ch = [...n][0];
     return ch ? ch.toUpperCase() : '?';
   });
 
   const subLine = computed(() => {
-    if (noToken.value) return '登录后可查看昵称、头像与账号标识';
-    if (devMockToken.value) return '当前为占位令牌，无法拉取服务端资料';
-    if (loading.value && !me.value) return '正在同步账号信息…';
-    if (!me.value) return '暂时无法获取账号信息';
-    const parts: string[] = ['ClawOS 用户'];
+    void locale.value;
+    if (noToken.value) return t('auth.sub_no_token');
+    if (devMockToken.value) return t('auth.sub_dev_token');
+    if (loading.value && !me.value) return t('auth.sub_syncing');
+    if (!me.value) return t('auth.sub_no_me');
+    const parts: string[] = [t('auth.clawos_user')];
     const oid = me.value.openId?.trim();
     if (oid) parts.push(`OpenID ${maskOpenId(oid)}`);
     else if (me.value.userId != null) parts.push(`ID ${me.value.userId}`);

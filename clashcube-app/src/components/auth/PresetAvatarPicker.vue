@@ -1,6 +1,6 @@
 <template>
   <view class="picker">
-    <text class="picker_label">{{ label }}</text>
+    <text class="picker_label">{{ labelText }}</text>
     <view class="grid">
       <view
         v-for="f in PRESET_AVATAR_FILES"
@@ -11,20 +11,27 @@
         <image class="img" :src="presetAvatarDisplayUrl(f)" mode="aspectFill" />
       </view>
     </view>
-    <text class="picker_hint">点选切换；再点已选可取消。</text>
+    <text class="picker_hint">{{ t('preset.hint') }}</text>
   </view>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { PRESET_AVATAR_FILES, presetAvatarDisplayUrl, presetAvatarPath } from '@/constants/presetAvatars';
+import { locale, t } from '@/locale/appLocale';
 
 const props = withDefaults(
   defineProps<{
     modelValue: string;
     label?: string;
   }>(),
-  { label: '自选头像（可选）' }
+  { label: undefined }
 );
+
+const labelText = computed(() => {
+  void locale.value;
+  return props.label ?? t('preset.label');
+});
 
 const emit = defineEmits<{
   'update:modelValue': [v: string];

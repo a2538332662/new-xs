@@ -21,53 +21,60 @@
     <view class="content" :class="enterClass">
       <view v-if="listErr" class="banner_err">
         <text>{{ listErr }}</text>
-        <text class="banner_retry" @click="refresh">重试</text>
+        <text class="banner_retry" @click="refresh">{{ t('common.retry') }}</text>
       </view>
 
       <view class="hero">
-        <text class="h1">我的设备</text>
+        <text class="h1">{{ t('dashboard.hero') }}</text>
         <text class="sub">{{ heroSub }}</text>
       </view>
 
       <view v-if="loading" class="loading_t">
-        <text>加载设备列表…</text>
+        <text>{{ t('dashboard.loading') }}</text>
       </view>
 
       <view v-else-if="!devices.length" class="empty_box">
-        <text class="empty_t">暂无绑定设备</text>
-        <text class="empty_hint">可在下方入口扫码或输入 deviceUuid 完成绑定</text>
+        <text class="empty_t">{{ t('dashboard.empty_title') }}</text>
+        <text class="empty_hint">{{ t('dashboard.empty_hint') }}</text>
         <view class="btn_empty" @click="goNetwork">
-          <text>去绑定设备</text>
+          <text>{{ t('dashboard.go_bind') }}</text>
         </view>
       </view>
 
       <template v-else>
-        <view v-if="primary" class="device_shell">
+        <view
+          v-for="d in displayDevices"
+          :key="d.deviceUuid"
+          class="device_shell"
+          :class="{ device_shell_active: d.deviceUuid === currentDeviceUuid }"
+          @click="selectDevice(d)"
+        >
           <view class="device_glow" />
           <view class="device_card">
             <view class="device_top">
               <view class="device_info">
-                <view :class="['online_row', deviceOnline(primary) ? 'online_row_on' : 'online_row_off']">
+                <view :class="['online_row', deviceOnline(d) ? 'online_row_on' : 'online_row_off']">
                   <view class="dot" />
-                  <text class="online_tag">{{ deviceOnline(primary) ? 'ONLINE' : 'OFFLINE' }}</text>
+                  <text class="online_tag">{{ deviceOnline(d) ? t('dashboard.online') : t('dashboard.offline') }}</text>
                 </view>
                 <view class="title_row">
-                  <text class="device_name font-headline">{{ primary.deviceName || 'ClawOS 一体机' }}</text>
-                  <text class="device_id">UUID: {{ primary.deviceUuid }}</text>
+                  <text class="device_name font-headline">{{ d.deviceName || t('dashboard.device_default') }}</text>
+                  <text class="device_id">{{ t('dashboard.uuid_label') }} {{ d.deviceUuid }}</text>
                 </view>
+                <text v-if="d.deviceUuid === currentDeviceUuid" class="current_tag">{{ t('dashboard.current_device') }}</text>
               </view>
               <view class="device_icon">
                 <CcIcon name="terminal" :size="32" color="var(--dash-blue)" />
               </view>
             </view>
 
-            <text class="telemetry_hint">以下电量/温度为 UI 示例，待设备遥测接口接入后替换</text>
+            <text class="telemetry_hint">{{ t('dashboard.telemetry_hint') }}</text>
 
             <view class="stats">
               <view class="stat">
                 <view class="stat_label">
                   <CcIcon name="battery" :size="14" color="var(--dash-id)" />
-                  <text>Battery</text>
+                  <text>{{ t('dashboard.stat_battery') }}</text>
                 </view>
                 <view class="stat_value">
                   <text class="num font-headline">84</text>
@@ -78,7 +85,7 @@
               <view class="stat">
                 <view class="stat_label">
                   <CcIcon name="thermometer" :size="14" color="var(--dash-id)" />
-                  <text>Thermal</text>
+                  <text>{{ t('dashboard.stat_thermal') }}</text>
                 </view>
                 <view class="stat_value">
                   <text class="num font-headline">42</text>
@@ -89,13 +96,13 @@
             </view>
 
             <view class="actions">
-              <view class="btn_primary" @click="goSettings">
+              <view class="btn_primary" @click.stop="goSettings">
                 <CcIcon name="settings" :size="18" color="#fff" />
-                <text>设置</text>
+                <text>{{ t('dashboard.btn_settings') }}</text>
               </view>
-              <view class="btn_secondary" @click="toast('重启需后端/设备指令，暂未接入')">
+              <view class="btn_secondary" @click.stop="toast(t('dashboard.reboot_toast'))">
                 <CcIcon name="rotate-ccw" :size="18" color="var(--dash-btn-sec-icon)" />
-                <text>重启</text>
+                <text>{{ t('dashboard.btn_reboot') }}</text>
               </view>
             </view>
           </view>
@@ -105,27 +112,7 @@
           <view class="add_icon">
             <CcIcon name="plus" :size="24" />
           </view>
-          <text class="add_text">添加 / 绑定设备</text>
-        </view>
-
-        <view
-          v-for="d in secondaryDevices"
-          :key="d.deviceUuid"
-          :class="['offline_card', deviceOnline(d) ? 'offline_card_active' : '']"
-          @click="selectDevice(d)"
-        >
-          <view class="offline_left">
-            <view class="offline_icon">
-              <CcIcon name="router" :size="20" color="#94A3B8" />
-            </view>
-            <view>
-              <text class="offline_title">{{ d.deviceName || d.deviceUuid }}</text>
-              <text class="offline_sub">最近在线: {{ formatTs(d.lastOnlineTime) }}</text>
-            </view>
-          </view>
-          <text :class="['offline_badge', deviceOnline(d) ? 'offline_badge_on' : '']">{{
-            deviceOnline(d) ? '在线' : '离线'
-          }}</text>
+          <text class="add_text">{{ t('dashboard.add_device') }}</text>
         </view>
       </template>
     </view>
@@ -138,8 +125,15 @@ import { onShow } from '@dcloudio/uni-app';
 import CcIcon from '@/components/cc/CcIcon.vue';
 import { useAuthProfile } from '@/composables/useAuthProfile';
 import { useTabPageEnter } from '@/composables/useTabPageEnter';
-import { deviceList, pickDefaultDeviceUuid, setCurrentDeviceUuid, type DeviceListItem } from '@/api/device';
+import {
+  deviceList,
+  getCurrentDeviceUuid,
+  pickDefaultDeviceUuid,
+  setCurrentDeviceUuid,
+  type DeviceListItem,
+} from '@/api/device';
 import { formatApiFailure } from '@/utils/ApiError';
+import { locale, syncTabBarTexts, t } from '@/locale/appLocale';
 
 const enterClass = useTabPageEnter();
 const { avatarSrc, initialLetter, refreshAuthProfile } = useAuthProfile();
@@ -147,6 +141,8 @@ const { avatarSrc, initialLetter, refreshAuthProfile } = useAuthProfile();
 const loading = ref(true);
 const listErr = ref('');
 const devices = ref<DeviceListItem[]>([]);
+/** 与本地 CURRENT_DEVICE_UUID 同步，用于高亮「当前设备」 */
+const currentDeviceUuid = ref('');
 
 const primary = computed(() => {
   const arr = devices.value;
@@ -155,16 +151,22 @@ const primary = computed(() => {
   return on ?? arr[0];
 });
 
-const secondaryDevices = computed(() => {
+/** 在线设备优先展示完整大卡，其余设备同样渲染完整状态卡 */
+const displayDevices = computed(() => {
   const p = primary.value;
   if (!p) return [];
-  return devices.value.filter((x) => x.deviceUuid !== p.deviceUuid);
+  return [p, ...devices.value.filter((x) => x.deviceUuid !== p.deviceUuid)];
 });
 
+function syncCurrentDeviceUuid() {
+  currentDeviceUuid.value = getCurrentDeviceUuid();
+}
+
 const heroSub = computed(() => {
+  void locale.value;
   const n = devices.value.length;
-  if (n === 0) return '绑定设备后即可管理与对话';
-  return `当前管理 ${n} 台设备`;
+  if (n === 0) return t('dashboard.hero_sub_empty');
+  return t('dashboard.hero_sub_count', { n });
 });
 
 function deviceOnline(d: DeviceListItem) {
@@ -172,9 +174,10 @@ function deviceOnline(d: DeviceListItem) {
 }
 
 function formatTs(ts?: string | number | null) {
-  if (ts == null || ts === '') return '—';
+  void locale.value;
+  if (ts == null || ts === '') return t('common.dash');
   const d = typeof ts === 'number' ? new Date(ts) : new Date(String(ts));
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return t('common.dash');
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
@@ -185,22 +188,27 @@ async function refresh() {
     const items = await deviceList();
     devices.value = items;
     pickDefaultDeviceUuid(items);
+    syncCurrentDeviceUuid();
   } catch (e) {
-    listErr.value = formatApiFailure(e, '加载失败');
+    listErr.value = formatApiFailure(e, t('common.loadFailed'));
     devices.value = [];
+    syncCurrentDeviceUuid();
   } finally {
     loading.value = false;
   }
 }
 
 onShow(() => {
+  syncTabBarTexts();
+  syncCurrentDeviceUuid();
   refresh();
   refreshAuthProfile();
 });
 
 function selectDevice(d: DeviceListItem) {
   setCurrentDeviceUuid(d.deviceUuid);
-  uni.showToast({ title: '已设为当前设备', icon: 'none' });
+  syncCurrentDeviceUuid();
+  uni.showToast({ title: t('dashboard.toast_current'), icon: 'none' });
 }
 
 function goSettings() {
@@ -390,6 +398,22 @@ function toast(title: string) {
   --dash-btn-sec-icon: #3d4554;
   position: relative;
   margin-bottom: 32px;
+  cursor: pointer;
+}
+.device_shell_active .device_card {
+  border-color: rgba(0, 102, 218, 0.42);
+  box-shadow: 0 12px 34px rgba(0, 102, 218, 0.14);
+}
+.current_tag {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--dash-blue);
+  background: var(--dash-blue-soft);
 }
 .device_glow {
   position: absolute;

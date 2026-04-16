@@ -6,31 +6,31 @@
 
     <view class="content">
       <view class="hero">
-        <text class="h1 font-headline">欢迎回来</text>
-        <text class="sub">使用微信 openId 登录（与后端 miniapp 接口一致）</text>
+        <text class="h1 font-headline">{{ t('login.welcome') }}</text>
+        <text class="sub">{{ t('login.sub') }}</text>
       </view>
 
       <view class="form">
         <view class="field">
-          <text class="label">openId</text>
+          <text class="label">{{ t('login.label_openid') }}</text>
           <view class="inp_wrap">
             <text class="ico">🔑</text>
-            <input v-model="openId" class="inp" placeholder="微信 openId 或联调占位 ID" />
+            <input v-model="openId" class="inp" :placeholder="t('login.ph_openid')" />
           </view>
         </view>
 
         <view class="field">
-          <text class="label">昵称（可选）</text>
+          <text class="label">{{ t('login.label_nickname') }}</text>
           <view class="inp_wrap">
             <text class="ico">👤</text>
-            <input v-model="nickname" class="inp" placeholder="展示用昵称" />
+            <input v-model="nickname" class="inp" :placeholder="t('login.ph_nickname')" />
           </view>
         </view>
 
         <PresetAvatarPicker v-model="presetAvatarUrl" />
 
         <view class="field">
-          <text class="label">或使用图片链接（可选，优先于自选）</text>
+          <text class="label">{{ t('login.label_avatar_url') }}</text>
           <view class="inp_wrap">
             <text class="ico">🖼</text>
             <input v-model="customAvatarUrl" class="inp" placeholder="https://..." />
@@ -38,7 +38,7 @@
         </view>
 
         <view class="btn_primary" @click="login">
-          <text>{{ logging ? '登录中…' : loginBtnLabel }}</text><text class="chev">›</text>
+          <text>{{ logging ? t('login.logging') : loginBtnLabel }}</text><text class="chev">›</text>
         </view>
 
         <view v-if="mockAuthHint" class="mock_hint">
@@ -46,16 +46,16 @@
         </view>
 
         <view class="dev_row">
-          <text class="dev_link" @click="enterDevMode">暂无后端？开发模式进入</text>
+          <text class="dev_link" @click="enterDevMode">{{ t('login.dev_link') }}</text>
         </view>
       </view>
 
       <view class="footer">
-        <text class="footer_txt">还没有账户？</text>
-        <text class="footer_link" @click="goRegister">注册</text>
+        <text class="footer_txt">{{ t('login.footer_no_account') }}</text>
+        <text class="footer_link" @click="goRegister">{{ t('login.register') }}</text>
       </view>
       <view class="footer_note">
-        <text>生产环境应由 wx.login 换取 openId</text>
+        <text>{{ t('login.footer_note') }}</text>
       </view>
     </view>
   </view>
@@ -68,6 +68,7 @@ import { authLogin } from '@/api/auth';
 import { DEV_MOCK_TOKEN, isMockAuthEnabled, TOKEN_KEY } from '@/config/api';
 import { writeAuthScope } from '@/utils/authScope';
 import { ApiError, formatApiFailure } from '@/utils/ApiError';
+import { locale, t } from '@/locale/appLocale';
 
 const openId = ref('');
 const nickname = ref('');
@@ -75,18 +76,33 @@ const presetAvatarUrl = ref('');
 const customAvatarUrl = ref('');
 const logging = ref(false);
 
-const loginBtnLabel = computed(() => (isMockAuthEnabled() ? '进入应用（开发模式）' : '立即登录'));
+/** 登录接口成功后，稍停再提示成功（避免界面闪得太快） */
+const LOGIN_SUCCESS_PAUSE_MS = 500;
+/** 展示「登录成功」后再停留片刻再跳转，便于用户看到反馈 */
+const LOGIN_AFTER_TOAST_NAV_MS = 1000;
 
-const mockAuthHint = computed(() =>
-  isMockAuthEnabled()
-    ? '已开启 VITE_USE_MOCK_AUTH：无需后端即可进入（接口联调前先看 UI）。'
-    : ''
-);
+const loginBtnLabel = computed(() => {
+  void locale.value;
+  return isMockAuthEnabled() ? t('login.btn_mock') : t('login.btn_submit');
+});
 
-function enterDevMode() {
+function delay(ms: number) {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+const mockAuthHint = computed(() => {
+  void locale.value;
+  return isMockAuthEnabled() ? t('login.mock_hint') : '';
+});
+
+async function enterDevMode() {
   uni.setStorageSync(TOKEN_KEY, DEV_MOCK_TOKEN);
   writeAuthScope('dev-mock');
-  uni.showToast({ title: '开发模式：未连接真实登录接口', icon: 'none' });
+  await delay(LOGIN_SUCCESS_PAUSE_MS);
+  uni.showToast({ title: t('login.toast_dev_entered'), icon: 'success', duration: 1800 });
+  await delay(LOGIN_AFTER_TOAST_NAV_MS);
   uni.switchTab({ url: '/pages/dashboard/index' });
 }
 
@@ -99,13 +115,20 @@ function goRegister() {
 
 async function login() {
   if (isMockAuthEnabled()) {
-    enterDevMode();
+    if (logging.value) return;
+    logging.value = true;
+    try {
+      await enterDevMode();
+    } finally {
+      logging.value = false;
+    }
     return;
   }
   if (!openId.value.trim()) {
-    uni.showToast({ title: '请输入 openId', icon: 'none' });
+    uni.showToast({ title: t('login.toast_need_openid'), icon: 'none' });
     return;
   }
+  if (logging.value) return;
   logging.value = true;
   try {
     const body: { openId: string; nickname?: string; avatarUrl?: string } = {
@@ -116,7 +139,7 @@ async function login() {
     if (avatar) body.avatarUrl = avatar;
     const res = await authLogin(body);
     if (!res?.token) {
-      uni.showToast({ title: '登录响应缺少 token', icon: 'none' });
+      uni.showToast({ title: t('login.toast_no_token'), icon: 'none' });
       return;
     }
     uni.setStorageSync(TOKEN_KEY, res.token);
@@ -125,23 +148,25 @@ async function login() {
       || (res.userId != null ? `uid:${res.userId}` : '')
       || `oid:${openId.value.trim()}`;
     writeAuthScope(scope);
-    uni.showToast({ title: '登录成功', icon: 'none' });
+    await delay(LOGIN_SUCCESS_PAUSE_MS);
+    uni.showToast({ title: t('login.toast_success'), icon: 'success', duration: 1800 });
+    await delay(LOGIN_AFTER_TOAST_NAV_MS);
     uni.switchTab({ url: '/pages/dashboard/index' });
   } catch (e) {
     if (e instanceof ApiError && e.code === 'NETWORK') {
       uni.showModal({
-        title: '无法连接后端',
-        content: '是否使用开发模式进入？进入后设备列表、聊天等仍会请求失败，直至后端可用。',
-        confirmText: '开发模式',
-        cancelText: '取消',
-        success(res) {
-          if (res.confirm) enterDevMode();
+        title: t('login.modal_backend_title'),
+        content: t('login.modal_backend_content'),
+        confirmText: t('login.modal_dev'),
+        cancelText: t('common.cancel'),
+        async success(res) {
+          if (res.confirm) await enterDevMode();
         },
       });
       return;
     }
     uni.showToast({
-      title: formatApiFailure(e, '登录失败'),
+      title: formatApiFailure(e, t('login.fail')),
       icon: 'none',
     });
   } finally {

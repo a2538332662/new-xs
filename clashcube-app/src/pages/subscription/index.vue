@@ -2,12 +2,12 @@
   <view class="page">
     <view class="header">
       <view class="icon_btn" @click="back"><text>‹</text></view>
-      <text class="head_title font-headline">订阅</text>
+      <text class="head_title font-headline">{{ t('sub.title') }}</text>
       <view class="icon_btn" />
     </view>
 
     <view class="content">
-      <text class="intro">选择适合你的 ClawOS Pro 套餐，解锁高级设备管理与 AI 助手能力。</text>
+      <text class="intro">{{ t('sub.intro') }}</text>
 
       <view
         v-for="p in plans"
@@ -22,21 +22,24 @@
           <text class="per">/{{ p.periodLabel }}</text>
         </view>
         <view class="btn_primary" @click="goPay(p)">
-          <text>立即订阅</text><text class="chev">›</text>
+          <text>{{ t('sub.subscribe') }}</text><text class="chev">›</text>
         </view>
       </view>
 
       <view class="card muted">
-        <text class="muted_title">权益</text>
-        <view class="li"><text>•</text><text>固件更新提醒</text></view>
-        <view class="li"><text>•</text><text>多设备管理</text></view>
-        <view class="li"><text>•</text><text>AI 助手增强（后续接入）</text></view>
+        <text class="muted_title">{{ t('sub.benefits') }}</text>
+        <view class="li"><text>•</text><text>{{ t('sub.b1') }}</text></view>
+        <view class="li"><text>•</text><text>{{ t('sub.b2') }}</text></view>
+        <view class="li"><text>•</text><text>{{ t('sub.b3') }}</text></view>
       </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
+import { locale, t } from '@/locale/appLocale';
+
 type Plan = {
   id: string;
   name: string;
@@ -47,31 +50,34 @@ type Plan = {
   highlight?: boolean;
 };
 
-const plans: Plan[] = [
-  {
-    id: 'monthly',
-    name: 'ClawOS Pro · 月付',
-    desc: '按月灵活订阅，随时可续。',
-    price: 99,
-    periodLabel: '月',
-  },
-  {
-    id: 'quarterly',
-    name: 'ClawOS Pro · 季付',
-    desc: '一季度更省心，适合稳定使用。',
-    price: 289,
-    periodLabel: '季',
-    badge: '推荐',
-    highlight: true,
-  },
-  {
-    id: 'yearly',
-    name: 'ClawOS Pro · 年付',
-    desc: '年度最优价，长期畅用。',
-    price: 988,
-    periodLabel: '年',
-  },
-];
+const plans = computed<Plan[]>(() => {
+  void locale.value;
+  return [
+    {
+      id: 'monthly',
+      name: t('sub.plan_month_name'),
+      desc: t('sub.plan_month_desc'),
+      price: 99,
+      periodLabel: t('common.month'),
+    },
+    {
+      id: 'quarterly',
+      name: t('sub.plan_q_name'),
+      desc: t('sub.plan_q_desc'),
+      price: 289,
+      periodLabel: t('common.quarter'),
+      badge: t('sub.badge_rec'),
+      highlight: true,
+    },
+    {
+      id: 'yearly',
+      name: t('sub.plan_y_name'),
+      desc: t('sub.plan_y_desc'),
+      price: 988,
+      periodLabel: t('common.year'),
+    },
+  ];
+});
 
 function back() {
   uni.navigateBack({ delta: 1 });
