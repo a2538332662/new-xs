@@ -60,7 +60,7 @@ Optional: auto-bootstrap admin (best-effort; ignored if already bootstrapped):
 
 ```bash
 API_BASE=http://localhost:8081 \
-ADMIN_BOOTSTRAP_TOKEN='dev-bootstrap-token' \
+ADMIN_BOOTSTRAP_TOKEN='dev-admin-bootstrap-token' \
 ADMIN_EMAIL='admin@example.com' \
 ADMIN_PASSWORD='YourPassword' \
 bash scripts/smoke-admin.sh

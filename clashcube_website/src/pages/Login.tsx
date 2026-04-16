@@ -12,14 +12,29 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const validate = (): string | null => {
+    const e = email.trim();
+    const p = password;
+    if (!e) return '请输入邮箱。';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return '邮箱格式不正确。';
+    if (!p) return '请输入密码。';
+    if (p.length < 8) return '密码至少需要 8 位。';
+    return null;
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const v = validate();
+    if (v) {
+      setError(v);
+      return;
+    }
     setLoading(true);
     try {
       const resp = await apiFetch<{ token: string }>('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: email.trim(), password }),
       });
       setAuthToken(resp.token);
       navigate(redirect);
@@ -34,15 +49,30 @@ export default function Login() {
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="min-h-screen bg-[#000] text-white pt-32 px-6 pb-24">
       <div className="max-w-md mx-auto">
         <h1 className="text-4xl font-bold tracking-tighter mb-10">登录。</h1>
-        <form onSubmit={submit} className="space-y-5">
+        <form noValidate onSubmit={submit} className="space-y-5">
           <div className="bg-[#111] p-8 rounded-3xl border border-white/10 space-y-5">
             <div>
               <label className="block text-sm font-semibold text-[#b3b3b3] mb-2">邮箱</label>
-              <input value={email} onChange={e => setEmail(e.target.value)} type="email" required className="w-full bg-[#000] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00c6ff] transition-colors" placeholder="name@example.com" />
+              <input
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                type="text"
+                inputMode="email"
+                autoComplete="email"
+                className="w-full bg-[#000] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00c6ff] transition-colors"
+                placeholder="name@example.com"
+              />
             </div>
             <div>
               <label className="block text-sm font-semibold text-[#b3b3b3] mb-2">密码</label>
-              <input value={password} onChange={e => setPassword(e.target.value)} type="password" required className="w-full bg-[#000] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00c6ff] transition-colors" placeholder="至少 8 位" />
+              <input
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                type="password"
+                autoComplete="current-password"
+                className="w-full bg-[#000] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00c6ff] transition-colors"
+                placeholder="至少 8 位"
+              />
             </div>
           </div>
 

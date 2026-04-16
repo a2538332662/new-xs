@@ -100,9 +100,9 @@
                 <CcIcon name="settings" :size="18" color="#fff" />
                 <text>{{ t('dashboard.btn_settings') }}</text>
               </view>
-              <view class="btn_secondary" @click.stop="toast(t('dashboard.reboot_toast'))">
+              <view class="btn_secondary" @click.stop="unbindDevice(d)">
                 <CcIcon name="rotate-ccw" :size="18" color="var(--dash-btn-sec-icon)" />
-                <text>{{ t('dashboard.btn_reboot') }}</text>
+                <text>{{ unbindingUuid === d.deviceUuid ? '解绑中…' : t('dashboard.btn_reboot') }}</text>
               </view>
             </view>
           </view>
@@ -126,6 +126,7 @@ import CcIcon from '@/components/cc/CcIcon.vue';
 import { useAuthProfile } from '@/composables/useAuthProfile';
 import { useTabPageEnter } from '@/composables/useTabPageEnter';
 import {
+  deviceUnbind,
   deviceList,
   getCurrentDeviceUuid,
   pickDefaultDeviceUuid,
@@ -143,6 +144,7 @@ const listErr = ref('');
 const devices = ref<DeviceListItem[]>([]);
 /** 与本地 CURRENT_DEVICE_UUID 同步，用于高亮「当前设备」 */
 const currentDeviceUuid = ref('');
+const unbindingUuid = ref('');
 
 const primary = computed(() => {
   const arr = devices.value;
@@ -219,6 +221,24 @@ function goNetwork() {
 }
 function toast(title: string) {
   uni.showToast({ title, icon: 'none' });
+}
+
+async function unbindDevice(d: DeviceListItem) {
+  const uuid = String(d.deviceUuid || '').trim();
+  if (!uuid || unbindingUuid.value) return;
+  unbindingUuid.value = uuid;
+  try {
+    await deviceUnbind({
+      deviceUuid: uuid,
+      deviceName: d.deviceName || undefined,
+    });
+    await refresh();
+    toast('解绑成功');
+  } catch (e) {
+    toast(formatApiFailure(e, '解绑失败'));
+  } finally {
+    unbindingUuid.value = '';
+  }
 }
 </script>
 

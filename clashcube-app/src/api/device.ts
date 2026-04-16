@@ -24,6 +24,7 @@ export interface BindBody {
 
 export interface UnbindBody {
   deviceUuid: string;
+  deviceName?: string;
 }
 
 /** 兼容后端返回 `{ items:[] }` 或直接数组 */

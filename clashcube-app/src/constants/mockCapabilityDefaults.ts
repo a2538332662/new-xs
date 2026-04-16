@@ -13,7 +13,6 @@ export const MOCK_CAPABILITY_DEFAULTS = {
   mockChatModel: 'moonshot/kimi-k2.5',
   mockImageModel: '',
   mockImageGenerationModel: '',
-  mockVideoGenerationModel: '',
   mockProviderBaseUrl: 'https://api.moonshot.cn/v1',
   mockProviderApiType: 'openai-completions',
   mockProviderApiKey: DEFAULT_MOCK_SK,

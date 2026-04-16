@@ -75,6 +75,26 @@ const ssid = ref('');
 const pwd = ref('');
 const show = ref(false);
 
+function isDeviceUuidLike(v: string): boolean {
+  return /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(v);
+}
+
+/**
+ * 统一设备码为 xx:xx:xx:xx:xx:xx（小写）：
+ * - 已是冒号分隔格式：转小写
+ * - 纯 12 位十六进制（或夹杂分隔符）：自动补冒号
+ */
+function canonicalizeDeviceUuid(raw: string): string {
+  const s = raw.trim().toLowerCase();
+  if (!s) return '';
+  if (isDeviceUuidLike(s)) return s;
+  const hex = s.replace(/[^0-9a-f]/g, '');
+  if (hex.length === 12) {
+    return hex.match(/.{1,2}/g)?.join(':') ?? s;
+  }
+  return s;
+}
+
 function back() {
   uni.navigateBack({ delta: 1 });
 }
@@ -113,7 +133,7 @@ function scanUuid() {
     scanType: ['qrCode', 'barCode'],
     onlyFromCamera: false,
     success(res) {
-      const out = normalizeDeviceUuidFromScan(String(res.result || ''));
+      const out = canonicalizeDeviceUuid(normalizeDeviceUuidFromScan(String(res.result || '')));
       if (!out) {
         uni.showToast({ title: t('network.toast_no_id'), icon: 'none' });
         return;
@@ -136,9 +156,14 @@ function scanUuid() {
   });
 }
 async function doBind() {
-  const u = bindUuid.value.trim();
+  const u = canonicalizeDeviceUuid(bindUuid.value);
+  bindUuid.value = u;
   if (!u) {
     uni.showToast({ title: t('network.toast_need_uuid'), icon: 'none' });
+    return;
+  }
+  if (!isDeviceUuidLike(u)) {
+    uni.showToast({ title: t('network.toast_uuid_invalid'), icon: 'none' });
     return;
   }
   binding.value = true;

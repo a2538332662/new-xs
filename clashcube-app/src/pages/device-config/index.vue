@@ -38,62 +38,49 @@
       </view>
 
       <view class="card">
-        <text class="title">{{ t('dc.section_activate') }}</text>
-        <text class="hint">{{ t('dc.activate_hint') }}</text>
+        <view class="collapse_head" @click="toggleMiniMax">
+          <text class="title">MiniMax</text>
+          <text class="collapse_icon" :class="{ open: miniMaxOpen }">{{ miniMaxOpen ? '▾' : '▸' }}</text>
+        </view>
+        <view class="collapse_body" :class="{ open: miniMaxOpen }">
+          <view class="collapse_inner">
         <view class="field_plain">
           <text class="lbl">mockApiKey</text>
           <view class="field field_tight">
-            <input v-model="apiKeyInput" class="inp" :password="!showKey" placeholder="sk-…" />
-            <view class="eye" @click="showKey = !showKey"><text>{{ showKey ? '🙈' : '👁' }}</text></view>
+            <input v-model="apiKeyInput" class="inp" :password="!miniMaxShowKey" placeholder="请输入API" />
+            <view class="eye" @click="miniMaxShowKey = !miniMaxShowKey"><text>{{ miniMaxShowKey ? '🙈' : '👁' }}</text></view>
           </view>
         </view>
-        <view class="field_plain">
-          <text class="lbl">mockGatewayToken</text>
-          <input v-model="gatewayToken" class="inp_plain" placeholder="123456" />
+        <view class="btn_primary" @click="activate">
+          <text>{{ saving ? t('dc.saving') : activateBtnLabel }}</text>
         </view>
-        <view class="field_plain">
-          <text class="lbl">mockLlmModel</text>
-          <input v-model="llmModel" class="inp_plain" placeholder="moonshot/kimi-k2.5" />
+          </view>
         </view>
-        <view class="field_plain">
-          <text class="lbl">mockChatModel</text>
-          <input v-model="chatModel" class="inp_plain" :placeholder="t('dc.ph_chat_model')" />
+      </view>
+
+      <view class="card">
+        <view class="collapse_head" @click="toggleKimi">
+          <text class="title">Kimi</text>
+          <text class="collapse_icon" :class="{ open: kimiOpen }">{{ kimiOpen ? '▾' : '▸' }}</text>
         </view>
+        <view class="collapse_body" :class="{ open: kimiOpen }">
+          <view class="collapse_inner">
         <view class="field_plain">
-          <text class="lbl">mockImageModel</text>
-          <input v-model="imageModel" class="inp_plain" :placeholder="t('dc.ph_image_model')" />
+          <text class="lbl">mockApiKey</text>
+          <view class="field field_tight">
+            <input v-model="apiKeyInput" class="inp" :password="!kimiShowKey" placeholder="请输入API" />
+            <view class="eye" @click="kimiShowKey = !kimiShowKey"><text>{{ kimiShowKey ? '🙈' : '👁' }}</text></view>
+          </view>
         </view>
-        <view class="field_plain">
-          <text class="lbl">mockImageGenerationModel</text>
-          <input v-model="imageGenerationModel" class="inp_plain" :placeholder="t('dc.ph_image_gen')" />
+        <view class="btn_primary" @click="activate">
+          <text>{{ saving ? t('dc.saving') : activateBtnLabel }}</text>
         </view>
-        <view class="field_plain">
-          <text class="lbl">mockVideoGenerationModel</text>
-          <input v-model="videoGenerationModel" class="inp_plain" :placeholder="t('dc.ph_video')" />
-        </view>
-        <view class="field_plain">
-          <text class="lbl">mockProviderBaseUrl</text>
-          <input v-model="providerBaseUrl" class="inp_plain" placeholder="https://api.moonshot.cn/v1" />
-        </view>
-        <view class="field_plain">
-          <text class="lbl">mockProviderApiType</text>
-          <input v-model="providerApiType" class="inp_plain" :placeholder="t('dc.ph_api_type')" />
-        </view>
-        <view class="field_plain">
-          <text class="lbl">mockProviderApiKey</text>
-          <input v-model="providerApiKey" class="inp_plain" :placeholder="t('dc.ph_provider_key')" />
-        </view>
-        <view class="field_plain">
-          <text class="lbl">mockProviderApiKeyEnv</text>
-          <input v-model="providerApiKeyEnv" class="inp_plain" :placeholder="t('dc.ph_empty')" />
+          </view>
         </view>
       </view>
 
       <view class="btn_row">
         <view class="btn_secondary" @click="load"><text>{{ t('dc.query') }}</text></view>
-        <view class="btn_primary btn_primary_inline" @click="activate">
-          <text>{{ saving ? t('dc.saving') : activateBtnLabel }}</text>
-        </view>
       </view>
     </view>
   </view>
@@ -114,25 +101,29 @@ import { getCurrentDeviceUuid } from '@/api/device';
 import { MOCK_CAPABILITY_DEFAULTS } from '@/constants/mockCapabilityDefaults';
 import { isMockAuthEnabled } from '@/config/api';
 import { ApiError, formatApiFailure } from '@/utils/ApiError';
+import { getStoredBearerToken } from '@/utils/authToken';
 import { chatSessionStorageKey } from '@/utils/chatSessionStorage';
+
+const mockApiKeyCacheStorageKey = 'dc_mock_api_key_by_account_v1';
+const authScopeStorageKey = 'cc_auth_scope_v1';
 
 const deviceUuid = ref('');
 const masked = ref('');
 const llmDisplay = ref('');
 const capabilityStatus = ref('—');
 const chatEnabled = ref(false);
-const apiKeyInput = ref(MOCK_CAPABILITY_DEFAULTS.mockApiKey);
+const apiKeyInput = ref('');
 const gatewayToken = ref(MOCK_CAPABILITY_DEFAULTS.mockGatewayToken);
 const llmModel = ref(MOCK_CAPABILITY_DEFAULTS.mockLlmModel);
 const chatModel = ref(MOCK_CAPABILITY_DEFAULTS.mockChatModel);
 const imageModel = ref(MOCK_CAPABILITY_DEFAULTS.mockImageModel);
 const imageGenerationModel = ref(MOCK_CAPABILITY_DEFAULTS.mockImageGenerationModel);
-const videoGenerationModel = ref(MOCK_CAPABILITY_DEFAULTS.mockVideoGenerationModel);
 const providerBaseUrl = ref(MOCK_CAPABILITY_DEFAULTS.mockProviderBaseUrl);
 const providerApiType = ref(MOCK_CAPABILITY_DEFAULTS.mockProviderApiType);
 const providerApiKey = ref(MOCK_CAPABILITY_DEFAULTS.mockProviderApiKey);
 const providerApiKeyEnv = ref(MOCK_CAPABILITY_DEFAULTS.mockProviderApiKeyEnv);
-const showKey = ref(false);
+const miniMaxShowKey = ref(false);
+const kimiShowKey = ref(false);
 const baseUrlDisplay = ref('');
 const chatModelDisplay = ref('');
 const imageModelDisplay = ref('');
@@ -142,6 +133,8 @@ const apiTypeDisplay = ref('');
 const providerEnvDisplay = ref('');
 const loadErr = ref('');
 const saving = ref(false);
+const miniMaxOpen = ref(false);
+const kimiOpen = ref(false);
 
 /** 以后端 chatEnabled 为准，兼容不同 capabilityStatus 文案 */
 const alreadyActivated = computed(() => !loadErr.value && chatEnabled.value);
@@ -155,9 +148,97 @@ function back() {
   uni.navigateBack({ delta: 1 });
 }
 
+function toggleMiniMax() {
+  miniMaxOpen.value = !miniMaxOpen.value;
+}
+
+function toggleKimi() {
+  kimiOpen.value = !kimiOpen.value;
+}
+
 function orNull(s: string): string | null {
   const t = s.trim();
   return t.length ? t : null;
+}
+
+function decodeBase64Url(input: string): string {
+  const b64 = input.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+  try {
+    if (typeof atob === 'function') {
+      return atob(padded);
+    }
+  } catch {
+    /* ignore */
+  }
+  return '';
+}
+
+function currentAccountKey(): string {
+  try {
+    const scope = String(uni.getStorageSync(authScopeStorageKey) || '').trim();
+    if (scope) return `scope:${scope}`;
+  } catch {
+    /* ignore */
+  }
+  const token = getStoredBearerToken();
+  if (!token) return '';
+  const parts = token.split('.');
+  if (parts.length < 2) return '';
+  const payloadRaw = decodeBase64Url(parts[1]);
+  if (!payloadRaw) return '';
+  try {
+    const payload = JSON.parse(payloadRaw) as Record<string, unknown>;
+    const sub = String(payload.sub || '').trim();
+    if (sub) return `sub:${sub}`;
+    const email = String(payload.email || '').trim();
+    if (email) return `email:${email}`;
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function getMockApiKeyCache(): Record<string, string> {
+  try {
+    const raw = uni.getStorageSync(mockApiKeyCacheStorageKey);
+    if (!raw) return {};
+    if (typeof raw === 'string') {
+      const obj = JSON.parse(raw) as Record<string, string>;
+      return obj && typeof obj === 'object' ? obj : {};
+    }
+    if (typeof raw === 'object') {
+      return raw as Record<string, string>;
+    }
+  } catch {
+    /* ignore */
+  }
+  return {};
+}
+
+function setMockApiKeyCache(cache: Record<string, string>) {
+  try {
+    uni.setStorageSync(mockApiKeyCacheStorageKey, cache);
+  } catch {
+    /* ignore */
+  }
+}
+
+function hydrateApiKeyForCurrentAccount() {
+  const key = currentAccountKey();
+  if (!key) {
+    return;
+  }
+  const cache = getMockApiKeyCache();
+  apiKeyInput.value = (cache[key] || '').trim();
+}
+
+function persistApiKeyForCurrentAccount(apiKey: string) {
+  const key = currentAccountKey();
+  if (!key) return;
+  const cache = getMockApiKeyCache();
+  cache[key] = apiKey;
+  setMockApiKeyCache(cache);
 }
 
 function applyCapabilityToForm(cap: AccountCapability) {
@@ -175,7 +256,6 @@ function applyCapabilityToForm(cap: AccountCapability) {
   else if (llmDisplay.value) chatModel.value = llmDisplay.value;
   if (imageModelDisplay.value) imageModel.value = imageModelDisplay.value;
   if (imageGenDisplay.value) imageGenerationModel.value = imageGenDisplay.value;
-  if (videoGenDisplay.value) videoGenerationModel.value = videoGenDisplay.value;
   if (apiTypeDisplay.value) providerApiType.value = apiTypeDisplay.value;
   if (providerEnvDisplay.value) providerApiKeyEnv.value = providerEnvDisplay.value;
 }
@@ -183,6 +263,7 @@ function applyCapabilityToForm(cap: AccountCapability) {
 async function load() {
   loadErr.value = '';
   deviceUuid.value = getCurrentDeviceUuid();
+  hydrateApiKeyForCurrentAccount();
   if (isMockAuthEnabled()) {
     capabilityStatus.value = 'MOCK';
     chatEnabled.value = true;
@@ -233,10 +314,10 @@ async function activate() {
       chatModel: orNull(chatModel.value),
       imageModel: orNull(imageModel.value),
       imageGenerationModel: orNull(imageGenerationModel.value),
-      videoGenerationModel: orNull(videoGenerationModel.value),
+      videoGenerationModel: orNull(videoGenDisplay.value),
       providerBaseUrl: orNull(providerBaseUrl.value),
       providerApiType: orNull(providerApiType.value),
-      providerApiKey: orNull(providerApiKey.value),
+      providerApiKey: apiKeyInput.value.trim(),
       providerApiKeyEnv: orNull(providerApiKeyEnv.value),
     };
     const res = await postMockActivateKey(body);
@@ -244,7 +325,7 @@ async function activate() {
     capabilityStatus.value = String(cap.capabilityStatus || '—');
     chatEnabled.value = !!cap.chatEnabled;
     applyCapabilityToForm(cap);
-    apiKeyInput.value = '';
+    persistApiKeyForCurrentAccount(apiKeyInput.value.trim());
     providerApiKey.value = '';
     deviceUuid.value = getCurrentDeviceUuid();
     const dev = deviceUuid.value.trim();
@@ -370,9 +451,37 @@ onShow(() => {
   font-weight: 700;
   color: #0f172a;
 }
+.collapse_head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.collapse_icon {
+  font-size: 16px;
+  color: #64748b;
+  font-weight: 700;
+  transition: transform 0.22s ease;
+}
+.collapse_icon.open {
+  transform: rotate(90deg);
+}
+.collapse_body {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 0.28s ease, opacity 0.2s ease;
+}
+.collapse_body.open {
+  max-height: 980px;
+  opacity: 1;
+  margin-top: 6px;
+}
+.collapse_inner {
+  padding-top: 2px;
+}
 .mono {
   display: block;
-  margin-top: 8px;
+  margin-top: 0;
   font-size: 12px;
   color: #64748b;
   word-break: break-all;
@@ -438,14 +547,14 @@ onShow(() => {
 }
 .btn_row {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   gap: 10px;
   margin-top: 8px;
   align-items: stretch;
 }
 .btn_secondary {
-  flex: 0 0 auto;
-  min-width: 108px;
+  width: 100%;
+  box-sizing: border-box;
   border-radius: 16px;
   padding: 14px 16px;
   text-align: center;

@@ -1,7 +1,7 @@
 /** 与小程序联调文档一致；可通过 VITE_API_BASE_URL 覆盖 */
 export const API_BASE_URL =
   (import.meta as any).env?.VITE_API_BASE_URL?.toString().replace(/\/$/, '') ||
-  'http://43.156.161.7:8080';
+  'http://localhost:8080';
 
 export function getAuthToken(): string | null {
   try {
@@ -43,6 +43,13 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     const code = body?.error?.toString?.();
     if (res.status === 401) {
       throw new Error('邮箱或密码错误，或登录已过期。');
+    }
+    if (res.status === 403) {
+      // Current backend may return 403 for anonymous requests on protected /api/** routes.
+      // Treat it as "needs login" when no token is present or server says unauthorized/forbidden.
+      if (!token || code === 'UNAUTHORIZED' || code === 'Forbidden') {
+        throw new Error('请先登录。');
+      }
     }
     if (res.status === 409 && code === 'EMAIL_EXISTS') {
       throw new Error('该邮箱已注册，请直接登录。');

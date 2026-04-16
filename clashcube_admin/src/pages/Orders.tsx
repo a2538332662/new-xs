@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { adminFetch } from '../api/client';
 
@@ -40,6 +40,8 @@ export default function Orders() {
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const createdFromRef = useRef<HTMLInputElement>(null);
+  const createdToRef = useRef<HTMLInputElement>(null);
 
   const page = Number(params.get('page') || '0') || 0;
   const size = Number(params.get('size') || '20') || 20;
@@ -97,6 +99,13 @@ export default function Orders() {
     return n;
   });
 
+  const openDatePicker = (ref: React.RefObject<HTMLInputElement | null>) => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof el.showPicker === 'function') el.showPicker();
+    else el.focus();
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-end justify-between gap-6">
@@ -135,11 +144,43 @@ export default function Orders() {
         </div>
         <div>
           <div className="text-xs font-semibold text-white/60 mb-2">创建起始</div>
-          <input type="date" value={qCreatedFrom} onChange={(e) => set('createdFrom', e.target.value)} className="w-full bg-black border border-white/10 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-[#00c6ff]" />
+          <button
+            type="button"
+            onClick={() => openDatePicker(createdFromRef)}
+            className="relative w-full bg-black border border-white/10 rounded-xl px-3 py-2 text-sm text-left text-white/80 focus:outline-none focus:border-[#00c6ff] cursor-pointer"
+            title="请选择年月日"
+          >
+            <span>{qCreatedFrom || '请选择年月日'}</span>
+            <input
+              ref={createdFromRef}
+              type="date"
+              value={qCreatedFrom}
+              onChange={(e) => set('createdFrom', e.target.value)}
+              className="absolute inset-0 opacity-0 pointer-events-none"
+              tabIndex={-1}
+              aria-hidden="true"
+            />
+          </button>
         </div>
         <div>
           <div className="text-xs font-semibold text-white/60 mb-2">创建截止</div>
-          <input type="date" value={qCreatedTo} onChange={(e) => set('createdTo', e.target.value)} className="w-full bg-black border border-white/10 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-[#00c6ff]" />
+          <button
+            type="button"
+            onClick={() => openDatePicker(createdToRef)}
+            className="relative w-full bg-black border border-white/10 rounded-xl px-3 py-2 text-sm text-left text-white/80 focus:outline-none focus:border-[#00c6ff] cursor-pointer"
+            title="请选择年月日"
+          >
+            <span>{qCreatedTo || '请选择年月日'}</span>
+            <input
+              ref={createdToRef}
+              type="date"
+              value={qCreatedTo}
+              onChange={(e) => set('createdTo', e.target.value)}
+              className="absolute inset-0 opacity-0 pointer-events-none"
+              tabIndex={-1}
+              aria-hidden="true"
+            />
+          </button>
         </div>
       </div>
 

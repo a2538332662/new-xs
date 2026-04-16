@@ -111,7 +111,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
               </button>
               <button className="flex-1 bg-surface-container-high text-on-surface py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-transform">
                 <RotateCcw size={18} />
-                <span>重启</span>
+                <span>解绑</span>
               </button>
             </div>
           </div>

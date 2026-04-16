@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adminFetch } from '../api/client';
 
@@ -51,6 +51,18 @@ export default function Dashboard() {
   const [endDate, setEndDate] = useState('');
   const [savedViews, setSavedViews] = useState<SavedView[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const startDateRef = useRef<HTMLInputElement>(null);
+  const endDateRef = useRef<HTMLInputElement>(null);
+
+  const openDatePicker = (ref: React.RefObject<HTMLInputElement | null>) => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof el.showPicker === 'function') {
+      el.showPicker();
+    } else {
+      el.focus();
+    }
+  };
 
   useEffect(() => {
     adminFetch<Stats>('/admin/api/dashboard/stats')
@@ -210,9 +222,41 @@ export default function Dashboard() {
             >
               导出CSV
             </button>
-            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="px-2 py-1 text-xs rounded border border-white/20 bg-black text-white/80" />
+            <button
+              type="button"
+              onClick={() => openDatePicker(startDateRef)}
+              className="relative px-2 py-1 text-xs rounded border border-white/20 bg-black text-white/80 cursor-pointer text-left min-w-[132px]"
+              title="请选择年月日"
+            >
+              <span>{startDate || '请选择年月日'}</span>
+              <input
+                ref={startDateRef}
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="absolute inset-0 opacity-0 pointer-events-none"
+                tabIndex={-1}
+                aria-hidden="true"
+              />
+            </button>
             <span className="text-xs text-white/50">至</span>
-            <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="px-2 py-1 text-xs rounded border border-white/20 bg-black text-white/80" />
+            <button
+              type="button"
+              onClick={() => openDatePicker(endDateRef)}
+              className="relative px-2 py-1 text-xs rounded border border-white/20 bg-black text-white/80 cursor-pointer text-left min-w-[132px]"
+              title="请选择年月日"
+            >
+              <span>{endDate || '请选择年月日'}</span>
+              <input
+                ref={endDateRef}
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="absolute inset-0 opacity-0 pointer-events-none"
+                tabIndex={-1}
+                aria-hidden="true"
+              />
+            </button>
             <button type="button" onClick={() => { setStartDate(''); setEndDate(''); }} className="px-2 py-1 rounded text-xs border border-white/20 text-white/70 hover:bg-white/10">清除日期</button>
             {(['day', 'week', 'month', 'year'] as const).map((r) => (
               <button

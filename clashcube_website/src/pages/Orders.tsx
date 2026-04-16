@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { apiFetch } from '../api/client';
-import { useNavigate } from 'react-router-dom';
 
 type Order = {
   id: number;
@@ -38,7 +37,6 @@ function shippingLabel(s: string): string {
 }
 
 export default function Orders() {
-  const navigate = useNavigate();
   const [orders, setOrders] = useState<Order[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,12 +46,12 @@ export default function Orders() {
       .catch((e: any) => {
         const msg = e?.message || '加载失败';
         if (msg.includes('登录')) {
-          navigate(`/login?redirect=${encodeURIComponent('/orders')}`);
+          setError('当前暂未登录，请登录');
           return;
         }
         setError(msg);
       });
-  }, [navigate]);
+  }, []);
 
   return (
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="min-h-screen bg-black text-white pt-32 px-6 pb-24">
@@ -64,8 +62,16 @@ export default function Orders() {
         </div>
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500/30 text-red-200 rounded-2xl px-5 py-4 text-sm mb-6">
-            {error}
+          <div className="bg-red-500/10 border border-red-500/30 text-red-200 rounded-2xl px-5 py-4 text-sm mb-6 flex items-center justify-between gap-4">
+            <span>{error}</span>
+            {error.includes('当前暂未登录') && (
+              <Link
+                to="/login?redirect=%2Forders"
+                className="shrink-0 px-3 py-1.5 rounded-lg bg-[#00c6ff] text-black font-semibold hover:bg-[#00b0e6] transition-colors"
+              >
+                去登录
+              </Link>
+            )}
           </div>
         )}
 
