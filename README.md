@@ -70,3 +70,4 @@ bash scripts/smoke-admin.sh
 
 - Frontend: `clashcube_website/` (Vite + React)
 - Backend: `clashcube-backend/` (Spring Boot + MySQL + Flyway)
+- Mini Program release checklist: `docs/MINIAPP_RELEASE_CHECKLIST.md`
