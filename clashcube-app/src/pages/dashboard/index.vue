@@ -252,7 +252,7 @@ async function unbindDevice(d: DeviceListItem) {
   position: fixed;
   left: 0;
   right: 0;
-  top: var(--cc-safe-top);
+  top: var(--status-bar-height, 0px);
   z-index: 40;
   max-width: 512px;
   margin: 0 auto;
@@ -316,7 +316,7 @@ async function unbindDevice(d: DeviceListItem) {
   }
 }
 .content {
-  padding-top: calc(96px + var(--cc-safe-top));
+  padding-top: calc(96px + var(--status-bar-height, 0px));
   padding-left: 24px;
   padding-right: 24px;
   max-width: 512px;
@@ -725,4 +725,17 @@ async function unbindDevice(d: DeviceListItem) {
   background: #dcfce7;
   color: #166534;
 }
+
+/* #ifdef MP-WEIXIN */
+.header {
+  /* 微信胶囊按钮占位，避免右上角设置按钮/标题重叠 */
+  padding-right: 104px;
+}
+.brand {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* #endif */
 </style>

@@ -18,7 +18,8 @@
   --tertiary: #006577;
   --errorContainer: #ffdad6;
   --onErrorContainer: #410002;
-  --cc-safe-top: env(safe-area-inset-top, 0px);
+  /* 微信小程序优先使用状态栏高度，H5/其他平台回退到 safe-area */
+  --cc-safe-top: var(--status-bar-height, env(safe-area-inset-top, 0px));
 }
 
 page {

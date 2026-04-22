@@ -18,9 +18,6 @@
     { "path": "pages/device-config/index", "style": { "navigationStyle": "custom" } }
   ],
   "tabBar": {
-    // #ifdef MP-WEIXIN
-    "custom": true,
-    // #endif
     "color": "#8E9EAD",
     "selectedColor": "#0056D2",
     "borderStyle": "white",

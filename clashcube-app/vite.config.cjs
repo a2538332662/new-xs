@@ -31,7 +31,7 @@ function fixUniAppAndroidIndexHtml() {
 
 module.exports = defineConfig(({ mode }) => {
   const env = loadEnv(mode, path.resolve(process.cwd()), '');
-  const fallbackProxyTarget = 'http://43.156.161.7:8080';
+  const fallbackProxyTarget = 'https://api.arborverse.cn';
   const proxyTarget = (
     env.VITE_DEV_API_PROXY
     || env.VITE_API_BASE_URL

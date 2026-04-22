@@ -24,7 +24,14 @@
       <view class="chat_inner" :class="enterClass">
         <view v-for="m in messages" :key="m.id" :id="m.id" :class="['row', m.role === 'user' ? 'row_user' : 'row_model']">
           <view v-if="m.role === 'model'" class="avatar avatar_ai">
-            <image class="avatar_fill" :src="AI_CHAT_AVATAR_SRC" mode="aspectFill" />
+            <image
+              v-if="!modelAvatarLoadFailed"
+              class="avatar_fill"
+              :src="AI_CHAT_AVATAR_SRC"
+              mode="aspectFill"
+              @error="onModelAvatarError"
+            />
+            <text v-else class="avatar_user_letter">AI</text>
           </view>
           <view class="bubble_wrap">
             <view :class="['bubble', m.role === 'user' ? 'bubble_user' : 'bubble_model']">
@@ -33,6 +40,9 @@
                 class="img"
                 :src="m.video"
                 controls
+                show-center-play-btn
+                show-fullscreen-btn
+                @click.stop="previewVideo(m.video)"
               />
               <image v-else-if="m.image" class="img" :src="m.image" mode="widthFix" />
               <template v-if="m.role === 'model'">
@@ -77,10 +87,11 @@
           </view>
           <view v-if="m.role === 'user'" class="avatar avatar_user">
             <image
-              v-if="userAvatarSrc"
+              v-if="showUserAvatarImage"
               class="avatar_fill avatar_fill_user"
               :src="userAvatarSrc"
               mode="aspectFill"
+              @error="onUserAvatarError"
             />
             <text v-else class="avatar_user_letter">{{ userInitialLetter }}</text>
           </view>
@@ -100,10 +111,20 @@
         />
         <video
           v-else-if="selectedIsVideo"
-          class="preview_img"
+          class="preview_video"
           :src="selectedImage || referencePreviewUrl || ''"
+          :poster="selectedVideoPoster || ''"
           controls
+          show-center-play-btn
+          show-fullscreen-btn
         />
+        <view
+          v-if="selectedIsVideo && (selectedImage || referencePreviewUrl)"
+          class="preview_btn"
+          @click="previewVideo(selectedImage || referencePreviewUrl || '')"
+        >
+          <text>{{ t('ai.view_attachment') }}</text>
+        </view>
         <image v-else class="preview_img" :src="selectedImage" mode="aspectFill" />
         <text v-if="uploadingReference" class="preview_tip">{{ selectedIsVideo ? t('ai.uploading_ref_video') : t('ai.uploading_ref') }}</text>
         <text v-else-if="referenceMediaId" class="preview_tip">{{ selectedIsVideo ? t('ai.ref_uploaded_video') : t('ai.ref_uploaded') }}</text>
@@ -153,8 +174,8 @@
             @keydown.enter.prevent="onComposerEnterKey"
           />
         </view>
-        <view :class="['send', canSend ? 'send_on' : '']" @click="send">
-          <CcIcon name="send" :size="18" :color="canSend ? '#ffffff' : '#cbd5e1'" />
+        <view :class="['send', sendVisualActive ? 'send_on' : '']" @click="send">
+          <text :class="['send_txt', sendVisualActive ? 'send_txt_on' : '']">↑</text>
         </view>
       </view>
     </view>
@@ -218,6 +239,21 @@ import { locale, syncTabBarTexts, t } from '@/locale/appLocale';
 
 const enterClass = useTabPageEnter();
 const { avatarSrc: userAvatarSrc, initialLetter: userInitialLetter, refreshAuthProfile } = useAuthProfile();
+const userAvatarLoadFailed = ref(false);
+const modelAvatarLoadFailed = ref(false);
+const showUserAvatarImage = computed(() => !!userAvatarSrc.value && !userAvatarLoadFailed.value);
+
+watch(userAvatarSrc, () => {
+  userAvatarLoadFailed.value = false;
+});
+
+function onUserAvatarError() {
+  userAvatarLoadFailed.value = true;
+}
+
+function onModelAvatarError() {
+  modelAvatarLoadFailed.value = true;
+}
 
 const rawHeaderDevice = ref('');
 const chatEnabled = ref(true);
@@ -608,6 +644,36 @@ function openPreviewUrl(url: string) {
   });
 }
 
+function previewVideo(rawUrl: string) {
+  const url = String(rawUrl || '').trim();
+  if (!url) {
+    uni.showToast({ title: t('ai.toast_ref_incomplete'), icon: 'none' });
+    return;
+  }
+  const u = uni as unknown as {
+    previewMedia?: (opt: {
+      sources: Array<{ url: string; type: 'video'; poster?: string }>;
+      current?: number;
+      fail?: () => void;
+    }) => void;
+  };
+  if (typeof u.previewMedia === 'function') {
+    u.previewMedia({
+      sources: [
+        {
+          url,
+          type: 'video',
+          ...(selectedVideoPoster.value ? { poster: selectedVideoPoster.value } : {}),
+        },
+      ],
+      current: 0,
+      fail: () => uni.showToast({ title: t('ai.toast_ref_fail'), icon: 'none' }),
+    });
+    return;
+  }
+  openPreviewUrl(url);
+}
+
 /** 仅允许点击发送按钮；回车 / 键盘「完成」不触发发送（配合 confirm-type=done） */
 function onComposerEnterKey() {}
 
@@ -738,6 +804,8 @@ const canSend = computed(
     && !uploadingReference.value
     && !streaming.value
 );
+/** 仅控制发送按钮视觉高亮：有输入或已选媒体就亮起 */
+const sendVisualActive = computed(() => !!input.value.trim() || !!selectedImage.value);
 
 const selectedIsVideo = computed(() => {
   if (selectedMediaKind.value === 'video') return true;
@@ -1180,7 +1248,14 @@ function stopSseOnly() {
 }
 
 function onStatusChip() {
-  if (!statusChipEnabled.value) return;
+  if (streaming.value || sendStartLock.value) {
+    uni.showToast({ title: t('ai.toast_wait_reply'), icon: 'none' });
+    return;
+  }
+  if (!chatEnabled.value) {
+    uni.showToast({ title: t('ai.toast_need_api'), icon: 'none' });
+    return;
+  }
   const device = getCurrentDeviceUuid();
   if (!device) {
     uni.showToast({ title: t('ai.err_need_device'), icon: 'none' });
@@ -1207,7 +1282,10 @@ async function send(presetOrIgnored?: unknown) {
   if (sendStartLock.value) return;
   const preset = parseSendPreset(presetOrIgnored);
   const text = (preset ?? input.value).trim();
-  const displayText = text === '/status' ? t('ai.display_status') : text;
+  const displayText =
+    text === '/status'
+      ? (t('ai.display_status') || '查询状态')
+      : text;
   currentRoundIsStatus.value = text === '/status';
   const fromInput = preset === undefined;
   if (fromInput && !canSend.value) return;
@@ -1577,7 +1655,7 @@ async function tryOpenLongLivedSse(device: string, sessionId: string) {
 <style scoped>
 .page{min-height:100vh;background:var(--background);padding-bottom:calc(50px + env(safe-area-inset-bottom, 0px) + 70px);}
 .header{
-  position:fixed;left:0;right:0;top:var(--cc-safe-top);z-index:40;
+  position:fixed;left:0;right:0;top:var(--status-bar-height, 0px);z-index:40;
   max-width:512px;margin:0 auto;height:64px;padding:0 24px;
   display:flex;align-items:center;justify-content:space-between;
   background:rgba(255,255,255,.72);backdrop-filter:blur(18px);
@@ -1591,7 +1669,7 @@ async function tryOpenLongLivedSse(device: string, sessionId: string) {
 .title{display:block;font-size:13px;font-weight:800;color:var(--onSurface);line-height:14px;}
 .status{display:block;margin-top:2px;font-size:10px;color:#22C55E;font-weight:700;}
 .chat{
-  position:fixed;left:0;right:0;top:calc(64px + var(--cc-safe-top));
+  position:fixed;left:0;right:0;top:calc(64px + var(--status-bar-height, 0px));
   bottom:calc(50px + env(safe-area-inset-bottom, 0px) + 118px);
   max-width:512px;margin:0 auto;
   padding-left:max(16px, env(safe-area-inset-left, 0px));
@@ -1640,10 +1718,17 @@ async function tryOpenLongLivedSse(device: string, sessionId: string) {
 .row_user .bubble_wrap{
   max-width:min(75%, calc(100% - 44px));
   flex-shrink:1;
-  min-width:0;
+  min-width:72px;
 }
 .bubble{padding:14px 14px;border-radius:18px;box-shadow:0 1px 2px rgba(15,23,42,.05);}
-.bubble_user{background:linear-gradient(135deg,var(--primary),#2563EB);color:#fff;border-bottom-right-radius:6px;}
+.bubble_user{
+  /* 小程序端强制高对比：避免变量/渐变异常时“有气泡无文字” */
+  background:#e8f1ff !important;
+  color:#0f172a !important;
+  border:1px solid #3b82f6;
+  border-bottom-right-radius:6px;
+}
+.row_user .txt{color:inherit !important;font-weight:600;}
 .bubble_model{background:#fff;color:var(--onSurface);border:1px solid rgba(226,232,240,.6);border-bottom-left-radius:6px;min-width:0;}
 .row_model .bubble_wrap{min-width:0;}
 .txt{font-size:13px;line-height:18px;white-space:pre-wrap;}
@@ -1668,7 +1753,23 @@ async function tryOpenLongLivedSse(device: string, sessionId: string) {
 }
 .preview{padding:10px 14px;background:rgba(255,255,255,.86);border:1px solid rgba(226,232,240,.7);border-radius:22px;margin-bottom:10px;position:relative;}
 .preview_img{width:80px;height:80px;border-radius:12px;}
+.preview_video{
+  width:100%;
+  max-height:220px;
+  border-radius:12px;
+  background:#0f172a;
+}
 .preview_tip{display:block;margin-top:8px;font-size:11px;color:#475569;}
+.preview_btn{
+  margin-top:8px;
+  padding:8px 10px;
+  border-radius:10px;
+  background:rgba(37,99,235,.1);
+  color:#1d4ed8;
+  font-size:12px;
+  font-weight:700;
+  display:inline-flex;
+}
 .preview_x{position:absolute;left:78px;top:4px;width:24px;height:24px;border-radius:999px;background:#ef4444;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(239,68,68,.35);}
 .preview_x_icon{transform:rotate(45deg);}
 .chips{
@@ -1701,8 +1802,23 @@ async function tryOpenLongLivedSse(device: string, sessionId: string) {
   border:1px solid #e2e8f0;
 }
 .inp{font-size:13px;color:var(--onSurface);}
-.send{width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;color:#CBD5E1;}
-.send_on{background:var(--primary);color:#fff;box-shadow:0 8px 16px rgba(0,89,187,.24);}
+.send{width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;color:#94a3b8;border:1px solid #e2e8f0;}
+.send_on{
+  background:#2563EB !important;
+  background:var(--primary) !important;
+  color:#fff;
+  border-color:#1d4ed8;
+  box-shadow:0 8px 16px rgba(0,89,187,.24);
+}
+.send_txt{
+  color:#94a3b8;
+  font-size:18px;
+  line-height:1;
+  font-weight:800;
+}
+.send_txt_on{
+  color:#111111;
+}
 
 .menu_mask{position:fixed;inset:0;background:rgba(0,0,0,.40);z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:0 12px 24px;}
 .menu_sheet{width:100%;max-width:512px;}
@@ -1718,7 +1834,7 @@ async function tryOpenLongLivedSse(device: string, sessionId: string) {
   position:fixed;
   left:8px;
   right:8px;
-  top:calc(var(--cc-safe-top) + 68px);
+  top:calc(var(--status-bar-height, 0px) + 68px);
   z-index:9999;
   background:rgba(185,28,28,.92);
   border-radius:10px;
@@ -1729,5 +1845,53 @@ async function tryOpenLongLivedSse(device: string, sessionId: string) {
 .dbg_line{display:block;color:#e2e8f0;font-size:10px;line-height:1.4;}
 .dbg_log_box{margin-top:6px;max-height:86px;}
 .dbg_log_item{display:block;color:#cbd5e1;font-size:9px;line-height:1.3;}
+
+/* #ifdef MP-WEIXIN */
+.header{
+  /* 为微信胶囊按钮预留空间，避免右上角菜单被遮住 */
+  padding-right:104px;
+}
+.header_left{
+  max-width:calc(100% - 110px);
+}
+.chat{
+  /* 微信原生 tabBar 已占位，不再额外 +50，避免输入区与底栏之间出现大空隙 */
+  bottom:calc(env(safe-area-inset-bottom, 0px) + 126px);
+  padding-left:12px;
+  padding-right:12px;
+}
+.chat_inner{
+  padding:14px 0;
+}
+.input_wrap{
+  bottom:2px;
+  padding:0 10px;
+}
+.chips{
+  gap:10px;
+  padding:10px 12px;
+  margin-bottom:10px;
+  border-radius:18px;
+}
+.chip{
+  padding:8px 14px;
+  font-size:12px;
+}
+.composer{
+  border-radius:26px;
+  padding:10px 12px;
+}
+.plus,.send{
+  width:40px;
+  height:40px;
+}
+.field{
+  border-radius:18px;
+  padding:10px 12px;
+}
+.inp{
+  font-size:14px;
+}
+/* #endif */
 </style>
 

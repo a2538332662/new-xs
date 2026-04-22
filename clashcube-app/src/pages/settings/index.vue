@@ -254,7 +254,7 @@ function onLogoutClick() {
   position: fixed;
   left: 0;
   right: 0;
-  top: var(--cc-safe-top);
+  top: var(--status-bar-height, 0px);
   z-index: 40;
   max-width: 512px;
   margin: 0 auto;
@@ -305,7 +305,7 @@ function onLogoutClick() {
   letter-spacing: -0.4px;
 }
 .content {
-  padding-top: calc(72px + var(--cc-safe-top));
+  padding-top: calc(72px + var(--status-bar-height, 0px));
   padding-left: 16px;
   padding-right: 16px;
   padding-bottom: 24px;
@@ -491,4 +491,17 @@ function onLogoutClick() {
   color: #94a3b8;
   letter-spacing: 0.14em;
 }
+
+/* #ifdef MP-WEIXIN */
+.header {
+  /* 预留微信右上角胶囊按钮区域，避免标题/品牌被遮挡 */
+  padding-right: 104px;
+}
+.title_center {
+  max-width: 42%;
+}
+.logo_mark {
+  opacity: 0;
+}
+/* #endif */
 </style>

@@ -1,9 +1,10 @@
 <template>
   <view class="cc_icon" :style="wrapStyle">
-    <!-- #ifdef APP-PLUS -->
+    <!-- #ifdef APP-PLUS || MP-WEIXIN -->
     <text class="cc_icon_fallback" :style="fallbackStyle">{{ fallbackGlyph }}</text>
     <!-- #endif -->
     <!-- #ifndef APP-PLUS -->
+    <!-- #ifndef MP-WEIXIN -->
     <svg
       xmlns="http://www.w3.org/2000/svg"
       :width="size"
@@ -187,6 +188,7 @@
       </g>
     </svg>
     <!-- #endif -->
+    <!-- #endif -->
   </view>
 </template>
 
@@ -241,7 +243,7 @@ const glyphMap: Record<string, string> = {
   'log-out': '↩',
   'chevron-right': '›',
   'credit-card': '💳',
-  send: '➤',
+  send: '↑',
   sparkles: '✦',
   'more-horizontal': '⋯',
   square: '■',

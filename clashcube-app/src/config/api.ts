@@ -6,7 +6,7 @@ export const CURRENT_DEVICE_UUID_KEY = 'cc_current_device_uuid';
 export const DEV_MOCK_TOKEN = 'cc-dev-mock-token';
 
 /** 联调环境根地址（与 `docs/backend-miniapp-api.md` 一致，无 `VITE_API_BASE_URL` 时使用） */
-export const DEFAULT_API_BASE_URL = 'http://43.156.161.7:8080';
+export const DEFAULT_API_BASE_URL = 'https://api.arborverse.cn';
 
 export function isMockAuthEnabled(): boolean {
   const v = String(import.meta.env.VITE_USE_MOCK_AUTH || '').toLowerCase();
