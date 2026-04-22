@@ -66,6 +66,7 @@ const zh: Record<string, string> = {
   'settings.clear_ok': '清除',
   'settings.clear_toast': '已清除',
   'settings.login_nav_fail': '无法打开登录页',
+  'settings.subscription_unavailable': '暂未开通',
 
   'login.welcome': '欢迎回来',
   'login.sub': '使用微信 openId 登录（与后端 miniapp 接口一致）',
@@ -354,6 +355,7 @@ const en: Record<string, string> = {
   'settings.clear_ok': 'Clear',
   'settings.clear_toast': 'Cleared',
   'settings.login_nav_fail': 'Could not open sign-in',
+  'settings.subscription_unavailable': 'Not available yet',
 
   'login.welcome': 'Welcome back',
   'login.sub': 'Sign in with WeChat openId (same as backend miniapp API).',

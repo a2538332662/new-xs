@@ -186,7 +186,7 @@ function goDeviceConfig() {
   uni.navigateTo({ url: '/pages/device-config/index' });
 }
 function goSubscription() {
-  uni.navigateTo({ url: '/pages/subscription/index' });
+  uni.showToast({ title: t('settings.subscription_unavailable'), icon: 'none' });
 }
 function goSecurity() {
   uni.navigateTo({ url: '/pages/security/index' });
