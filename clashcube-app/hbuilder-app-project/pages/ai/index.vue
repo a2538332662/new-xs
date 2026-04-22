@@ -165,7 +165,9 @@ import { isChatCapabilityCheckSkipped, isMockAuthEnabled } from '@/config/api';
 import { formatApiFailure, formatSseChatReplyError } from '@/utils/ApiError';
 import { chatSessionStorageKey } from '@/utils/chatSessionStorage';
 import {
+  collectSseCorrelationIds,
   consumeChatStream,
+  primarySseCorrelationId,
   type ChatAttachmentPayload,
   type ChatReplyPayload,
 } from '@/utils/chatStream';
@@ -269,20 +271,18 @@ function isAssistantStreamingEmpty(m: Msg): boolean {
   );
 }
 
-function streamMsgKey(pl: ChatReplyPayload): string {
-  return (pl.msg_id || pl.request_msg_id || '').trim();
-}
-
 /** 当前气泡或已绑定 serverMsgId 的气泡，避免 is_end 清空 target 后晚到 chunk 丢失 */
 function resolveAssistantRowIndex(pl: ChatReplyPayload): number {
   const tid = sseTargetAssistantId.value;
-  const mid = streamMsgKey(pl);
+  const ids = collectSseCorrelationIds(pl);
   if (tid) {
     const i = messages.value.findIndex((m) => m.id === tid);
     if (i >= 0) return i;
   }
-  if (mid) {
-    const j = messages.value.findIndex((m) => m.role === 'model' && m.serverMsgId === mid);
+  if (ids.length) {
+    const j = messages.value.findIndex(
+      (m) => m.role === 'model' && !!(m.serverMsgId && ids.includes(m.serverMsgId)),
+    );
     // 有消息键但未命中时，宁可丢弃迟到分片，也不要串到下一轮气泡
     if (j >= 0) return j;
     return -1;
@@ -436,10 +436,16 @@ function deliverSsePayload(pl: ChatReplyPayload) {
   if (idx < 0) return;
   const row = messages.value[idx];
   if (row.role !== 'model') return;
-  const mid = streamMsgKey(pl);
-  if (mid) {
-    if (!row.serverMsgId) row.serverMsgId = mid;
-    else if (row.serverMsgId !== mid) return;
+  const isCurrentTarget = !!(sseTargetAssistantId.value && row.id === sseTargetAssistantId.value);
+  const ids = collectSseCorrelationIds(pl);
+  if (ids.length) {
+    if (!row.serverMsgId) {
+      row.serverMsgId = primarySseCorrelationId(pl);
+    } else if (!ids.includes(row.serverMsgId) && !isCurrentTarget) {
+      return;
+    } else if (!ids.includes(row.serverMsgId) && isCurrentTarget) {
+      row.serverMsgId = primarySseCorrelationId(pl);
+    }
   }
   const errLine = formatSseChatReplyError(pl);
   if (errLine) {

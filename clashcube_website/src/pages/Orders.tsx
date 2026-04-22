@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { apiFetch } from '../api/client';
+import DelayedLoginLink from '../components/DelayedLoginLink';
 
 type Order = {
   id: number;
@@ -65,12 +66,13 @@ export default function Orders() {
           <div className="bg-red-500/10 border border-red-500/30 text-red-200 rounded-2xl px-5 py-4 text-sm mb-6 flex items-center justify-between gap-4">
             <span>{error}</span>
             {error.includes('当前暂未登录') && (
-              <Link
+              <DelayedLoginLink
                 to="/login?redirect=%2Forders"
                 className="shrink-0 px-3 py-1.5 rounded-lg bg-[#00c6ff] text-black font-semibold hover:bg-[#00b0e6] transition-colors"
+                loadingClassName="shrink-0 px-3 py-1.5 rounded-lg bg-[#00a8d9] text-black font-semibold transition-colors opacity-90 cursor-not-allowed"
               >
                 去登录
-              </Link>
+              </DelayedLoginLink>
             )}
           </div>
         )}

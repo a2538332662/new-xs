@@ -116,18 +116,22 @@ public class MediaService {
         }
         MediaAsset mediaAsset = getByMediaId(request.getMediaId());
         if (!deviceUuid.equals(mediaAsset.getDeviceUuid())) {
-            throw new BusinessException(403, "参考图不属于当前设备", "CHAT_INPUT_MEDIA_DEVICE_MISMATCH");
+            throw new BusinessException(403, "参考媒体不属于当前设备", "CHAT_INPUT_MEDIA_DEVICE_MISMATCH");
         }
-        if (!"image".equalsIgnoreCase(mediaAsset.getMediaType())) {
-            throw new BusinessException(400, "当前仅支持图片作为参考图", "CHAT_INPUT_MEDIA_TYPE_INVALID");
+        String storedType = mediaAsset.getMediaType();
+        if (!"image".equalsIgnoreCase(storedType) && !"video".equalsIgnoreCase(storedType)) {
+            throw new BusinessException(400, "当前仅支持图片或视频作为参考媒体", "CHAT_INPUT_MEDIA_TYPE_INVALID");
         }
         if (!"READY".equalsIgnoreCase(mediaAsset.getStatus())) {
-            throw new BusinessException(400, "参考图尚未上传完成", "CHAT_INPUT_MEDIA_NOT_READY");
+            throw new BusinessException(400, "参考媒体尚未上传完成", "CHAT_INPUT_MEDIA_NOT_READY");
         }
         ChatInputAttachmentPayload payload = new ChatInputAttachmentPayload();
         payload.setMediaId(mediaAsset.getMediaId());
         payload.setMediaType(mediaAsset.getMediaType());
-        payload.setPreviewUrl(mediaAsset.getPreviewUrl());
+        String preview = StringUtils.hasText(mediaAsset.getPreviewUrl())
+                ? mediaAsset.getPreviewUrl()
+                : request.getPreviewUrl();
+        payload.setPreviewUrl(preview);
         payload.setRole(StringUtils.hasText(request.getRole()) ? request.getRole() : "reference");
         return payload;
     }

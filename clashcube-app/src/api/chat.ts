@@ -8,6 +8,8 @@ export interface ChatSendBody {
   inputAttachments?: Array<{
     mediaId?: string;
     media_id?: string;
+    previewUrl?: string;
+    preview_url?: string;
     role?: string;
   }>;
 }
@@ -49,8 +51,22 @@ export async function chatSend(body: ChatSendBody): Promise<ChatSendResult> {
     data.session_id = sid;
   }
   if (body.inputAttachments && body.inputAttachments.length) {
-    data.inputAttachments = body.inputAttachments;
-    data.input_attachments = body.inputAttachments;
+    const normalized = body.inputAttachments.map((a) => {
+      const id = String(a.mediaId || a.media_id || '').trim();
+      const preview = String(a.previewUrl || a.preview_url || '').trim();
+      const row: Record<string, unknown> = {
+        mediaId: id,
+        media_id: id,
+        role: a.role,
+      };
+      if (preview) {
+        row.previewUrl = preview;
+        row.preview_url = preview;
+      }
+      return row;
+    });
+    data.inputAttachments = normalized;
+    data.input_attachments = normalized;
   }
   const raw = await request<unknown>({
     path: '/api/chat/send',

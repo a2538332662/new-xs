@@ -179,6 +179,27 @@ function normalizeSsePayload(raw: Record<string, unknown>): ChatReplyPayload {
   };
 }
 
+/** 与 POST `/chat/send` 返回的 `msgId` 对齐：同一轮 SSE 上可能出现的候选 id（request 语义优先） */
+export function collectSseCorrelationIds(pl: ChatReplyPayload): string[] {
+  const a = (pl.request_msg_id || '').trim();
+  const b = (pl.msg_id || '').trim();
+  const out: string[] = [];
+  if (a) out.push(a);
+  if (b && b !== a) out.push(b);
+  return out;
+}
+
+export function primarySseCorrelationId(pl: ChatReplyPayload): string {
+  return collectSseCorrelationIds(pl)[0] || '';
+}
+
+/** `sentMsgId` 为空时不校验（兼容无 id 的旧流） */
+export function ssePayloadMatchesSentMsgId(pl: ChatReplyPayload, sentMsgId: string): boolean {
+  const c = sentMsgId.trim();
+  if (!c) return true;
+  return collectSseCorrelationIds(pl).includes(c);
+}
+
 function isSseTerminalData(dataStr: string): boolean {
   const s = dataStr.trim();
   return s === 'done' || s === '[DONE]' || s === '"done"';

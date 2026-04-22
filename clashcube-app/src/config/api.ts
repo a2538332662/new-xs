@@ -19,8 +19,11 @@ export function isChatCapabilityCheckSkipped(): boolean {
   return v === 'true' || v === '1' || v === 'yes';
 }
 
-/** H5 运行在浏览器时 `uni.getSystemInfoSync().uniPlatform` 为 `web`（与构建时 env 注入失败时的兜底一致）。 */
-function isH5BrowserRuntime(): boolean {
+/**
+ * H5 运行在浏览器时 `uni.getSystemInfoSync().uniPlatform` 为 `web`
+ *（与构建时 env 注入失败时的兜底一致）。上传等逻辑需与 {@link getApiBaseUrl} 一致。
+ */
+export function isH5BrowserRuntime(): boolean {
   if (import.meta.env.UNI_PLATFORM === 'h5') return true;
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

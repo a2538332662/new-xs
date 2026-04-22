@@ -31,7 +31,12 @@ function fixUniAppAndroidIndexHtml() {
 
 module.exports = defineConfig(({ mode }) => {
   const env = loadEnv(mode, path.resolve(process.cwd()), '');
-  const proxyTarget = (env.VITE_DEV_API_PROXY || '').trim().replace(/\/+$/, '');
+  const fallbackProxyTarget = 'http://43.156.161.7:8080';
+  const proxyTarget = (
+    env.VITE_DEV_API_PROXY
+    || env.VITE_API_BASE_URL
+    || fallbackProxyTarget
+  ).trim().replace(/\/+$/, '');
   const uniFactory = (uni && uni.default) ? uni.default : uni;
   const uniResolved = uniFactory();
   const uniPlugins = Array.isArray(uniResolved) ? uniResolved : [uniResolved];

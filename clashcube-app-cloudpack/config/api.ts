@@ -19,6 +19,19 @@ export function isChatCapabilityCheckSkipped(): boolean {
   return v === 'true' || v === '1' || v === 'yes';
 }
 
+/** 与主工程一致：H5 浏览器或 `uniPlatform===web` 时视为 H5 运行时（上传走 fetch blob）。 */
+export function isH5BrowserRuntime(): boolean {
+  if (import.meta.env.UNI_PLATFORM === 'h5') return true;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const u = typeof uni !== 'undefined' ? (uni as any) : null;
+    const up = u?.getSystemInfoSync?.()?.uniPlatform;
+    return up === 'web';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 业务 API 根地址。在 `.env` 中配置 `VITE_API_BASE_URL`（不要尾斜杠）。
  * 设为**空字符串**且配合 Vite `VITE_DEV_API_PROXY` 时，H5 可走同源 `/api` 代理，规避浏览器 CORS。

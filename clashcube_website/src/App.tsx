@@ -14,6 +14,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import Orders from './pages/Orders';
 import OrderDetail from './pages/OrderDetail';
+import DelayedLoginLink from './components/DelayedLoginLink';
 import { CartProvider, useCart } from './CartContext';
 import { apiFetch, getAuthToken, setAuthToken } from './api/client';
 
@@ -171,9 +172,13 @@ const Navbar = () => {
               退出
             </button>
           ) : (
-            <Link to="/login" className="px-5 py-2.5 text-sm font-semibold rounded-full bg-[#111] border border-white/20 text-white hover:bg-[#222] transition-colors">
+            <DelayedLoginLink
+              to="/login"
+              className="px-5 py-2.5 text-sm font-semibold rounded-full bg-[#111] border border-white/20 text-white hover:bg-[#222] transition-colors"
+              loadingClassName="px-5 py-2.5 text-sm font-semibold rounded-full bg-[#1b1b1b] border border-white/20 text-white transition-colors opacity-90 cursor-not-allowed"
+            >
               登录
-            </Link>
+            </DelayedLoginLink>
           )}
           <Link to="/purchase" className="px-6 py-2.5 text-sm font-semibold rounded-full bg-white text-black hover:bg-gray-200 transition-colors">
             购买
@@ -206,9 +211,14 @@ const Navbar = () => {
               退出
             </button>
           ) : (
-            <Link to="/login" onClick={() => setIsOpen(false)} className="w-full py-3 rounded-xl bg-[#111] text-white font-semibold text-center border border-white/10">
+            <DelayedLoginLink
+              to="/login"
+              onBeforeNavigate={() => setIsOpen(false)}
+              className="w-full py-3 rounded-xl bg-[#111] text-white font-semibold text-center border border-white/10"
+              loadingClassName="w-full py-3 rounded-xl bg-[#1b1b1b] text-white font-semibold text-center border border-white/10 opacity-90 cursor-not-allowed"
+            >
               登录
-            </Link>
+            </DelayedLoginLink>
           )}
         </div>
       )}

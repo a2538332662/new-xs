@@ -28,7 +28,13 @@
           </view>
           <view class="bubble_wrap">
             <view :class="['bubble', m.role === 'user' ? 'bubble_user' : 'bubble_model']">
-              <image v-if="m.image" class="img" :src="m.image" mode="widthFix" />
+              <video
+                v-if="m.video"
+                class="img"
+                :src="m.video"
+                controls
+              />
+              <image v-else-if="m.image" class="img" :src="m.image" mode="widthFix" />
               <template v-if="m.role === 'model'">
                 <view v-if="isAssistantStreamingEmpty(m)" class="dots" aria-hidden="true">
                   <view class="dot" />
@@ -86,9 +92,21 @@
 
     <view class="input_wrap">
       <view v-if="selectedImage" class="preview">
-        <image class="preview_img" :src="selectedImage" mode="aspectFill" />
-        <text v-if="uploadingReference" class="preview_tip">上传参考图中...</text>
-        <text v-else-if="referenceMediaId" class="preview_tip">参考图已上传</text>
+        <image
+          v-if="selectedIsVideo && selectedVideoPoster"
+          class="preview_img"
+          :src="selectedVideoPoster"
+          mode="aspectFill"
+        />
+        <video
+          v-else-if="selectedIsVideo"
+          class="preview_img"
+          :src="selectedImage || referencePreviewUrl || ''"
+          controls
+        />
+        <image v-else class="preview_img" :src="selectedImage" mode="aspectFill" />
+        <text v-if="uploadingReference" class="preview_tip">{{ selectedIsVideo ? '上传参考视频中...' : '上传参考图中...' }}</text>
+        <text v-else-if="referenceMediaId" class="preview_tip">{{ selectedIsVideo ? '参考视频已上传' : '参考图已上传' }}</text>
         <view class="preview_x" @click="clearSelectedImage()">
           <view class="preview_x_icon">
             <CcIcon name="plus" :size="14" color="#fff" />
@@ -187,7 +205,9 @@ import { formatApiFailure, formatSseChatReplyError } from '@/utils/ApiError';
 import { createAbortController, type AbortControllerLike } from '@/utils/abortControllerCompat';
 import { chatSessionStorageKey } from '@/utils/chatSessionStorage';
 import {
+  collectSseCorrelationIds,
   consumeChatStream,
+  primarySseCorrelationId,
   supportsLongLivedChatSse,
   type ChatAttachmentPayload,
   type ChatReplyPayload,
@@ -251,6 +271,7 @@ type Msg = {
   text: string;
   ts: number;
   image?: string;
+  video?: string;
   /** 与后端 msg_id 对齐，用于 is_end 之后仍可能晚到的分片 */
   serverMsgId?: string;
   /** 按 chunk_seq 合并正文，避免乱序或终包先到丢首包 */
@@ -276,6 +297,8 @@ const input = ref('');
 const selectedImage = ref('');
 const selectedImageName = ref('');
 const selectedImageSize = ref<number | undefined>(undefined);
+const selectedMediaKind = ref<'image' | 'video'>('image');
+const selectedVideoPoster = ref('');
 const referenceMediaId = ref('');
 const referencePreviewUrl = ref('');
 const uploadingReference = ref(false);
@@ -327,10 +350,6 @@ function isAssistantStreamingEmpty(m: Msg): boolean {
   );
 }
 
-function streamMsgKey(pl: ChatReplyPayload): string {
-  return (pl.msg_id || pl.request_msg_id || '').trim();
-}
-
 function maybeRenderFromRawSseLine(line: string) {
   debugRawCount.value += 1;
   pushDebug(`raw ${line.slice(0, 120)}`);
@@ -350,7 +369,13 @@ function maybeRenderFromRawSseLine(line: string) {
     const text = typeof obj.text === 'string' ? obj.text : '';
     const msgId = typeof obj.msg_id === 'string' ? obj.msg_id : '';
     const reqId = typeof obj.request_msg_id === 'string' ? obj.request_msg_id : '';
-    const key = (msgId || reqId || '').trim();
+    const key = collectSseCorrelationIds({
+      msg_id: msgId || undefined,
+      request_msg_id: reqId || undefined,
+    })
+      .slice()
+      .sort()
+      .join('|');
     if (!text.trim()) return;
     if (key && key === lastRawMsgKey) return;
     lastRawMsgKey = key;
@@ -374,13 +399,15 @@ function maybeRenderFromRawSseLine(line: string) {
 /** 当前气泡或已绑定 serverMsgId 的气泡，避免 is_end 清空 target 后晚到 chunk 丢失 */
 function resolveAssistantRowIndex(pl: ChatReplyPayload): number {
   const tid = sseTargetAssistantId.value;
-  const mid = streamMsgKey(pl);
+  const ids = collectSseCorrelationIds(pl);
   if (tid) {
     const i = messages.value.findIndex((m) => m.id === tid);
     if (i >= 0) return i;
   }
-  if (mid) {
-    const j = messages.value.findIndex((m) => m.role === 'model' && m.serverMsgId === mid);
+  if (ids.length) {
+    const j = messages.value.findIndex(
+      (m) => m.role === 'model' && !!(m.serverMsgId && ids.includes(m.serverMsgId)),
+    );
     if (j >= 0) return j;
   }
   // Fallback: bind to latest assistant bubble in current round.
@@ -529,7 +556,7 @@ const messages = ref<Msg[]>([]);
 function deliverSsePayload(pl: ChatReplyPayload) {
   debugPayloadCount.value += 1;
   debugLastText.value = (pl.text || '').slice(0, 120);
-  pushDebug(`payload key=${(pl.msg_id || pl.request_msg_id || '-')} text=${(pl.text || '').slice(0, 48)}`);
+  pushDebug(`payload key=${collectSseCorrelationIds(pl).join('/') || '-'} text=${(pl.text || '').slice(0, 48)}`);
   const idx = resolveAssistantRowIndex(pl);
   if (idx < 0) {
     const t = (pl.text || '').trim();
@@ -541,11 +568,15 @@ function deliverSsePayload(pl: ChatReplyPayload) {
   const row = messages.value[idx];
   if (row.role !== 'model') return;
   const isCurrentTarget = !!(sseTargetAssistantId.value && row.id === sseTargetAssistantId.value);
-  const mid = streamMsgKey(pl);
-  if (mid) {
-    if (!row.serverMsgId) row.serverMsgId = mid;
-    else if (row.serverMsgId !== mid && !isCurrentTarget) return;
-    else if (row.serverMsgId !== mid && isCurrentTarget) row.serverMsgId = mid;
+  const ids = collectSseCorrelationIds(pl);
+  if (ids.length) {
+    if (!row.serverMsgId) {
+      row.serverMsgId = primarySseCorrelationId(pl);
+    } else if (!ids.includes(row.serverMsgId) && !isCurrentTarget) {
+      return;
+    } else if (!ids.includes(row.serverMsgId) && isCurrentTarget) {
+      row.serverMsgId = primarySseCorrelationId(pl);
+    }
   }
   const errLine = formatSseChatReplyError(pl);
   if (errLine) {
@@ -564,6 +595,14 @@ const canSend = computed(
     && !uploadingReference.value
     && !streaming.value
 );
+
+const selectedIsVideo = computed(() => {
+  if (selectedMediaKind.value === 'video') return true;
+  const n = String(selectedImageName.value || '').toLowerCase();
+  if (/\.(mp4|mov|m4v|webm)(\?|#|$)/.test(n)) return true;
+  const p = String(selectedImage.value || referencePreviewUrl.value || '').toLowerCase();
+  return /\.(mp4|mov|m4v|webm)(\?|#|$)/.test(p);
+});
 
 /** 长连接 SSE 是否仍由当前 AbortController 持有（用于「停止SSE」） */
 const sseConnected = computed(() => {
@@ -653,19 +692,61 @@ function clearHistory() {
 }
 
 function pickImage() {
+  const chooseMedia = (uni as unknown as { chooseMedia?: Function }).chooseMedia;
+  if (typeof chooseMedia === 'function') {
+    chooseMedia({
+      count: 1,
+      mediaType: ['image', 'video'],
+      async success(res: { tempFiles?: Array<{ tempFilePath?: string; fileType?: string; type?: string; duration?: number; size?: number; thumbTempFilePath?: string }>; tempFilePaths?: string[] }) {
+        const f = Array.isArray(res.tempFiles) ? res.tempFiles[0] : undefined;
+        const path = (f?.tempFilePath || res.tempFilePaths?.[0] || '').trim();
+        if (!path) return;
+        let kind = resolvePickedMediaKind(f, path);
+        let poster = kind === 'video' ? String(f?.thumbTempFilePath || '').trim() : '';
+        // H5 某些环境会把视频文件标成 image/blob；抽帧成功则强制纠正为 video
+        if (kind === 'image' && !poster) {
+          const probed = await tryGenerateVideoPoster(path);
+          if (probed) {
+            kind = 'video';
+            poster = probed;
+          }
+        } else if (kind === 'video' && !poster) {
+          poster = await tryGenerateVideoPoster(path);
+        }
+        selectedMediaKind.value = kind;
+        selectedVideoPoster.value = poster;
+        selectedImage.value = path;
+        selectedImageName.value = inferImageName(path);
+        selectedImageSize.value = typeof f?.size === 'number' ? f.size : undefined;
+        try {
+          await uploadReferenceFromSelectedMedia(path, kind);
+          uni.showToast({ title: refDoneToast(kind), icon: 'none' });
+        } catch (e) {
+          clearSelectedImage();
+          uni.showToast({ title: e instanceof Error ? e.message : '图片上传失败', icon: 'none' });
+        } finally {
+          uploadingReference.value = false;
+        }
+      },
+    });
+    return;
+  }
   uni.chooseImage({
     count: 1,
     async success(res) {
       const path = res.tempFilePaths?.[0];
       if (path) {
+        selectedMediaKind.value = 'image';
+        selectedVideoPoster.value = '';
         selectedImage.value = path;
         const files = Array.isArray(res.tempFiles) ? res.tempFiles : [];
         const f = (files[0] || undefined) as { name?: string; size?: number } | undefined;
         selectedImageName.value = f?.name || inferImageName(path);
         selectedImageSize.value = typeof f?.size === 'number' ? f.size : undefined;
         try {
-          await uploadReferenceFromSelectedImage(path);
-          uni.showToast({ title: '参考图片上传完成', icon: 'none' });
+          selectedMediaKind.value = 'image';
+          await uploadReferenceFromSelectedMedia(path, 'image');
+          uni.showToast({ title: refDoneToast('image'), icon: 'none' });
         } catch (e) {
           clearSelectedImage();
           uni.showToast({ title: e instanceof Error ? e.message : '图片上传失败', icon: 'none' });
@@ -681,9 +762,72 @@ function clearSelectedImage() {
   selectedImage.value = '';
   selectedImageName.value = '';
   selectedImageSize.value = undefined;
+  selectedMediaKind.value = 'image';
+  selectedVideoPoster.value = '';
   referenceMediaId.value = '';
   referencePreviewUrl.value = '';
   uploadingReference.value = false;
+}
+
+function looksLikeImageUrl(url: string): boolean {
+  const u = String(url || '').trim().toLowerCase();
+  return /\.(png|jpe?g|webp|gif|bmp)(\?|#|$)/.test(u);
+}
+
+function resolvePickedMediaKind(file: { fileType?: string; type?: string; duration?: number } | undefined, path: string): 'image' | 'video' {
+  const fileType = String(file?.fileType || '').trim().toLowerCase();
+  if (fileType === 'video') return 'video';
+  if (fileType === 'image') return 'image';
+  const mime = String(file?.type || '').trim().toLowerCase();
+  if (mime.startsWith('video/')) return 'video';
+  if (mime.startsWith('image/')) return 'image';
+  if (typeof file?.duration === 'number' && file.duration > 0) return 'video';
+  return /\.(mp4|mov|m4v|webm)(\?|#|$)/i.test(path) ? 'video' : 'image';
+}
+
+function refDoneToast(mediaType: 'image' | 'video'): string {
+  return mediaType === 'video' ? '参考视频上传完成' : '参考图片上传完成';
+}
+
+async function tryGenerateVideoPoster(path: string): Promise<string> {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return '';
+  return await new Promise<string>((resolve) => {
+    const video = document.createElement('video');
+    video.src = path;
+    video.preload = 'metadata';
+    video.muted = true;
+    video.playsInline = true;
+    const done = (v: string) => resolve(v || '');
+    const timer = window.setTimeout(() => done(''), 1800);
+    const onErr = () => {
+      window.clearTimeout(timer);
+      done('');
+    };
+    const onOk = () => {
+      try {
+        const w = Math.max(1, video.videoWidth || 160);
+        const h = Math.max(1, video.videoHeight || 90);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          window.clearTimeout(timer);
+          done('');
+          return;
+        }
+        ctx.drawImage(video, 0, 0, w, h);
+        const data = canvas.toDataURL('image/jpeg', 0.78);
+        window.clearTimeout(timer);
+        done(data);
+      } catch {
+        window.clearTimeout(timer);
+        done('');
+      }
+    };
+    video.addEventListener('error', onErr, { once: true });
+    video.addEventListener('loadeddata', onOk, { once: true });
+  });
 }
 
 function inferImageName(path: string): string {
@@ -743,7 +887,8 @@ async function ensureChatSessionId(device: string): Promise<string> {
   return resolved;
 }
 
-async function uploadReferenceFromSelectedImage(path: string): Promise<void> {
+async function uploadReferenceFromSelectedMedia(path: string, mediaType: 'image' | 'video'): Promise<void> {
+  selectedMediaKind.value = mediaType;
   const device = getCurrentDeviceUuid();
   if (!device) throw new Error('请先在设备页绑定并选择设备');
   const imageName = selectedImageName.value || inferImageName(path);
@@ -755,7 +900,7 @@ async function uploadReferenceFromSelectedImage(path: string): Promise<void> {
   const init = await mediaUploadInit({
     deviceUuid: device,
     sessionId,
-    mediaType: 'image',
+    mediaType,
     originName: imageName,
     fileSize: imageSize,
   });
@@ -766,6 +911,9 @@ async function uploadReferenceFromSelectedImage(path: string): Promise<void> {
   });
   referenceMediaId.value = init.mediaId;
   referencePreviewUrl.value = uploadDone.previewUrl || init.previewUrl || '';
+  if (mediaType === 'video' && !selectedVideoPoster.value && looksLikeImageUrl(referencePreviewUrl.value)) {
+    selectedVideoPoster.value = referencePreviewUrl.value;
+  }
 }
 
 function stop() {
@@ -850,7 +998,9 @@ async function send(presetOrIgnored?: unknown) {
     }
   }
   const img = selectedImage.value;
+  const selectedKind = selectedMediaKind.value;
   const refMediaId = referenceMediaId.value.trim();
+  const refPreviewForSend = referencePreviewUrl.value.trim();
   if (!text && !img) return;
   if (img && uploadingReference.value) {
     uni.showToast({ title: '参考图上传中，请稍候', icon: 'none' });
@@ -882,7 +1032,8 @@ async function send(presetOrIgnored?: unknown) {
     id: nowId(),
     role: 'user',
     text,
-    image: img || undefined,
+    image: selectedKind === 'image' ? (img || undefined) : undefined,
+    video: selectedKind === 'video' ? (img || undefined) : undefined,
     ts: Date.now(),
   });
 
@@ -908,14 +1059,28 @@ async function send(presetOrIgnored?: unknown) {
     });
 
     try {
-      const inputAttachments = img ? [{ mediaId: refMediaId, role: 'reference' as const }] : undefined;
+      const inputAttachments = img
+        ? [
+            {
+              mediaId: refMediaId,
+              role: 'reference' as const,
+              ...(refPreviewForSend ? { previewUrl: refPreviewForSend } : {}),
+            },
+          ]
+        : undefined;
+      const textForApi =
+        img && refPreviewForSend
+          ? selectedKind === 'video'
+            ? `${text}\n\n（用户参考视频直链，请下载该 MP4 用于发布等操作，勿当作静态图）\n${refPreviewForSend}`
+            : `${text}\n\n（用户参考图 URL，请结合画面理解）\n${refPreviewForSend}`
+          : text;
 
       if (useLongLivedSse) {
         await ensureLongLivedChatStream(device, streamSessionId);
         await chatSend({
           deviceUuid: device,
           sessionId: streamSessionId,
-          text,
+          text: textForApi,
           stream: true,
           inputAttachments,
         }).then((sent) => {
@@ -971,7 +1136,7 @@ async function send(presetOrIgnored?: unknown) {
         await chatSend({
           deviceUuid: device,
           sessionId: canonicalSession,
-          text,
+          text: textForApi,
           stream: true,
           inputAttachments,
         }).then((sent) => {
