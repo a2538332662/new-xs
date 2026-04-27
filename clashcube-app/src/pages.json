@@ -26,20 +26,20 @@
       {
         "pagePath": "pages/dashboard/index",
         "text": "设备",
-        "iconPath": "/static/tab/home-off.png",
-        "selectedIconPath": "/static/tab/home-on.png"
+        "iconPath": "static/tab/home-off.png",
+        "selectedIconPath": "static/tab/home-on.png"
       },
       {
         "pagePath": "pages/ai/index",
         "text": "AI助手",
-        "iconPath": "/static/tab/ai-off.png",
-        "selectedIconPath": "/static/tab/ai-on.png"
+        "iconPath": "static/tab/ai-off.png",
+        "selectedIconPath": "static/tab/ai-on.png"
       },
       {
         "pagePath": "pages/settings/index",
         "text": "设置",
-        "iconPath": "/static/tab/settings-off.png",
-        "selectedIconPath": "/static/tab/settings-on.png"
+        "iconPath": "static/tab/settings-off.png",
+        "selectedIconPath": "static/tab/settings-on.png"
       }
     ]
   }

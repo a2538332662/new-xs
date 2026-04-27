@@ -10,7 +10,7 @@
     "kill:3200": "lsof -ti:3200 | xargs kill -9 2>/dev/null || exit 0",
     "dev:h5": "node scripts/ensure-static-assets.mjs && node scripts/sync-hbuilder-root.mjs && cross-env UNI_PLATFORM=h5 VITE_CJS_IGNORE_WARNING=true uni -p h5 --host 0.0.0.0 --port 3200",
     "dev:app-android": "node scripts/ensure-static-assets.mjs && node scripts/sync-hbuilder-root.mjs && cross-env UNI_PLATFORM=app VITE_CJS_IGNORE_WARNING=true uni -p app --host 0.0.0.0 --port 3200",
-    "dev:mp-weixin": "node scripts/sync-hbuilder-root.mjs && cross-env UNI_PLATFORM=mp-weixin VITE_CJS_IGNORE_WARNING=true uni -p mp-weixin --host 0.0.0.0 --port 3200",
+    "dev:mp-weixin": "node scripts/ensure-static-assets.mjs && node scripts/sync-hbuilder-root.mjs && start \"mp-weixin-static\" /B node scripts/watch-mp-weixin-dev-static.mjs && cross-env UNI_PLATFORM=mp-weixin VITE_CJS_IGNORE_WARNING=true uni -p mp-weixin --host 0.0.0.0 --port 3200",
     "build:h5": "node scripts/ensure-static-assets.mjs && node scripts/sync-hbuilder-root.mjs && cross-env UNI_PLATFORM=h5 VITE_CJS_IGNORE_WARNING=true uni build -p h5 && node scripts/copy-h5-static.mjs",
     "verify:h5-dist": "node scripts/check-h5-deploy-ready.mjs",
     "build:mp-weixin": "node scripts/ensure-static-assets.mjs && node scripts/sync-hbuilder-root.mjs && cross-env UNI_PLATFORM=mp-weixin VITE_CJS_IGNORE_WARNING=true uni build -p mp-weixin && node scripts/copy-mp-weixin-static.mjs",

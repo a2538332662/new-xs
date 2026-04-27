@@ -752,9 +752,14 @@ function deliverSsePayload(pl: ChatReplyPayload, source: 'normal' | 'raw' = 'nor
   }
   const expected = currentRoundRequestMsgId.value.trim();
   const incomingPrimary = primarySseCorrelationId(pl);
+  const hasCurrentTarget = !!sseTargetAssistantId.value;
   if (streaming.value) {
     if (expected) {
-      if (incomingPrimary && !ssePayloadMatchesSentMsgId(pl, expected)) return;
+      if (incomingPrimary && !ssePayloadMatchesSentMsgId(pl, expected)) {
+        if (!hasCurrentTarget) return;
+        currentRoundRequestMsgId.value = incomingPrimary;
+        pushDebug(`payload-rebind expected=${expected} got=${incomingPrimary}`);
+      }
     } else if (incomingPrimary) {
       // 优先用首个有效 payload 的消息键锁定当前轮，防止后续串台。
       currentRoundRequestMsgId.value = incomingPrimary;
@@ -1894,4 +1899,3 @@ async function tryOpenLongLivedSse(device: string, sessionId: string) {
 }
 /* #endif */
 </style>
-

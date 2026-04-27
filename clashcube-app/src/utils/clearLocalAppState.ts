@@ -4,6 +4,7 @@ import { CHAT_SESSION_PREFIX } from '@/utils/chatSessionStorage';
 
 /** 与 `pages/ai/index.vue` 中聊天记录键前缀一致（按账号隔离） */
 const CHAT_HISTORY_PREFIX = 'clawos_chat_history_v2:';
+const ACCOUNT_DEVICE_UUID_PREFIX = 'cc_current_device_uuid_by_scope_v1:';
 
 /**
  * 清除登录 token、当前设备、本地聊天与按设备的 sessionId 缓存。
@@ -27,7 +28,11 @@ export function clearAllClashcubeLocalData(): void {
     for (const k of keys) {
       if (
         typeof k === 'string'
-        && (k.startsWith(CHAT_SESSION_PREFIX) || k.startsWith(CHAT_HISTORY_PREFIX))
+        && (
+          k.startsWith(CHAT_SESSION_PREFIX)
+          || k.startsWith(CHAT_HISTORY_PREFIX)
+          || k.startsWith(ACCOUNT_DEVICE_UUID_PREFIX)
+        )
       ) {
         try {
           uni.removeStorageSync(k);

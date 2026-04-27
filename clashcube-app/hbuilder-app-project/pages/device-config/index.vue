@@ -48,11 +48,11 @@
         <view class="field_plain">
           <text class="lbl">mockApiKey</text>
           <view class="field field_tight">
-            <input v-model="apiKeyInput" class="inp" :password="!miniMaxShowKey" placeholder="请输入API" />
+            <input v-model="miniMaxApiKeyInput" class="inp" :password="!miniMaxShowKey" placeholder="请输入API" />
             <view class="eye" @click="miniMaxShowKey = !miniMaxShowKey"><text>{{ miniMaxShowKey ? '🙈' : '👁' }}</text></view>
           </view>
         </view>
-        <view class="btn_primary" @click="activate">
+        <view class="btn_primary" @click="activateProvider('minimax')">
           <text>{{ saving ? '提交中…' : activateBtnLabel }}</text>
         </view>
           </view>
@@ -69,11 +69,11 @@
         <view class="field_plain">
           <text class="lbl">mockApiKey</text>
           <view class="field field_tight">
-            <input v-model="apiKeyInput" class="inp" :password="!kimiShowKey" placeholder="请输入API" />
+            <input v-model="kimiApiKeyInput" class="inp" :password="!kimiShowKey" placeholder="请输入API" />
             <view class="eye" @click="kimiShowKey = !kimiShowKey"><text>{{ kimiShowKey ? '🙈' : '👁' }}</text></view>
           </view>
         </view>
-        <view class="btn_primary" @click="activate">
+        <view class="btn_primary" @click="activateProvider('kimi')">
           <text>{{ saving ? '提交中…' : activateBtnLabel }}</text>
         </view>
           </view>
@@ -104,24 +104,51 @@ import { ApiError, formatApiFailure } from '@/utils/ApiError';
 import { getStoredBearerToken } from '@/utils/authToken';
 import { chatSessionStorageKey } from '@/utils/chatSessionStorage';
 
-const mockApiKeyCacheStorageKey = 'dc_mock_api_key_by_account_v1';
+type ProviderKind = 'minimax' | 'kimi';
+
+const mockApiKeyCacheStorageKey = 'dc_mock_api_key_by_account_provider_v2';
+const legacyMockApiKeyCacheStorageKey = 'dc_mock_api_key_by_account_v1';
 const authScopeStorageKey = 'cc_auth_scope_v1';
+
+const PROVIDER_PRESETS: Record<
+  ProviderKind,
+  {
+    llmModel: string;
+    chatModel: string;
+    providerBaseUrl: string;
+    providerApiType: string;
+  }
+> = {
+  minimax: {
+    llmModel: 'minimax/MiniMax-M2.7',
+    chatModel: 'minimax/MiniMax-M2.7',
+    providerBaseUrl: '',
+    providerApiType: '',
+  },
+  kimi: {
+    llmModel: 'moonshot/kimi-k2.5',
+    chatModel: 'moonshot/kimi-k2.5',
+    providerBaseUrl: 'https://api.moonshot.cn/v1',
+    providerApiType: 'openai-completions',
+  },
+};
 
 const deviceUuid = ref('');
 const masked = ref('');
 const llmDisplay = ref('');
 const capabilityStatus = ref('—');
 const chatEnabled = ref(false);
-const apiKeyInput = ref('');
-const gatewayToken = ref(MOCK_CAPABILITY_DEFAULTS.mockGatewayToken);
-const llmModel = ref(MOCK_CAPABILITY_DEFAULTS.mockLlmModel);
-const chatModel = ref(MOCK_CAPABILITY_DEFAULTS.mockChatModel);
-const imageModel = ref(MOCK_CAPABILITY_DEFAULTS.mockImageModel);
-const imageGenerationModel = ref(MOCK_CAPABILITY_DEFAULTS.mockImageGenerationModel);
-const providerBaseUrl = ref(MOCK_CAPABILITY_DEFAULTS.mockProviderBaseUrl);
-const providerApiType = ref(MOCK_CAPABILITY_DEFAULTS.mockProviderApiType);
-const providerApiKey = ref(MOCK_CAPABILITY_DEFAULTS.mockProviderApiKey);
-const providerApiKeyEnv = ref(MOCK_CAPABILITY_DEFAULTS.mockProviderApiKeyEnv);
+const miniMaxApiKeyInput = ref('');
+const kimiApiKeyInput = ref('');
+const gatewayToken = ref<string>(MOCK_CAPABILITY_DEFAULTS.mockGatewayToken);
+const llmModel = ref<string>(MOCK_CAPABILITY_DEFAULTS.mockLlmModel);
+const chatModel = ref<string>(MOCK_CAPABILITY_DEFAULTS.mockChatModel);
+const imageModel = ref<string>(MOCK_CAPABILITY_DEFAULTS.mockImageModel);
+const imageGenerationModel = ref<string>(MOCK_CAPABILITY_DEFAULTS.mockImageGenerationModel);
+const providerBaseUrl = ref<string>(MOCK_CAPABILITY_DEFAULTS.mockProviderBaseUrl);
+const providerApiType = ref<string>(MOCK_CAPABILITY_DEFAULTS.mockProviderApiType);
+const providerApiKey = ref<string>(MOCK_CAPABILITY_DEFAULTS.mockProviderApiKey);
+const providerApiKeyEnv = ref<string>(MOCK_CAPABILITY_DEFAULTS.mockProviderApiKeyEnv);
 const miniMaxShowKey = ref(false);
 const kimiShowKey = ref(false);
 const baseUrlDisplay = ref('');
@@ -198,9 +225,30 @@ function currentAccountKey(): string {
   return '';
 }
 
+function providerCacheKey(accountKey: string, provider: ProviderKind): string {
+  return `${accountKey}::${provider}`;
+}
+
 function getMockApiKeyCache(): Record<string, string> {
   try {
     const raw = uni.getStorageSync(mockApiKeyCacheStorageKey);
+    if (!raw) return {};
+    if (typeof raw === 'string') {
+      const obj = JSON.parse(raw) as Record<string, string>;
+      return obj && typeof obj === 'object' ? obj : {};
+    }
+    if (typeof raw === 'object') {
+      return raw as Record<string, string>;
+    }
+  } catch {
+    /* ignore */
+  }
+  return {};
+}
+
+function getLegacyMockApiKeyCache(): Record<string, string> {
+  try {
+    const raw = uni.getStorageSync(legacyMockApiKeyCacheStorageKey);
     if (!raw) return {};
     if (typeof raw === 'string') {
       const obj = JSON.parse(raw) as Record<string, string>;
@@ -226,18 +274,35 @@ function setMockApiKeyCache(cache: Record<string, string>) {
 function hydrateApiKeyForCurrentAccount() {
   const key = currentAccountKey();
   if (!key) {
+    miniMaxApiKeyInput.value = '';
+    kimiApiKeyInput.value = '';
     return;
   }
   const cache = getMockApiKeyCache();
-  apiKeyInput.value = (cache[key] || '').trim();
+  const legacyCache = getLegacyMockApiKeyCache();
+  miniMaxApiKeyInput.value = (cache[providerCacheKey(key, 'minimax')] || legacyCache[key] || '').trim();
+  kimiApiKeyInput.value = (cache[providerCacheKey(key, 'kimi')] || '').trim();
 }
 
-function persistApiKeyForCurrentAccount(apiKey: string) {
+function persistApiKeyForCurrentAccount(provider: ProviderKind, apiKey: string) {
   const key = currentAccountKey();
   if (!key) return;
   const cache = getMockApiKeyCache();
-  cache[key] = apiKey;
+  cache[providerCacheKey(key, provider)] = apiKey;
   setMockApiKeyCache(cache);
+}
+
+function getProviderApiKeyInput(provider: ProviderKind): string {
+  return (provider === 'minimax' ? miniMaxApiKeyInput.value : kimiApiKeyInput.value).trim();
+}
+
+function applyProviderPreset(provider: ProviderKind) {
+  const preset = PROVIDER_PRESETS[provider];
+  llmModel.value = preset.llmModel;
+  chatModel.value = preset.chatModel;
+  providerBaseUrl.value = preset.providerBaseUrl;
+  providerApiType.value = preset.providerApiType;
+  providerApiKeyEnv.value = '';
 }
 
 function applyCapabilityToForm(cap: AccountCapability) {
@@ -295,11 +360,13 @@ async function load() {
   }
 }
 
-async function activate() {
-  if (!apiKeyInput.value.trim()) {
+async function activateProvider(provider: ProviderKind) {
+  const apiKey = getProviderApiKeyInput(provider);
+  if (!apiKey) {
     uni.showToast({ title: '请填写 apiKey', icon: 'none' });
     return;
   }
+  applyProviderPreset(provider);
   if (!llmModel.value.trim()) {
     uni.showToast({ title: '请填写 llmModel', icon: 'none' });
     return;
@@ -307,7 +374,7 @@ async function activate() {
   saving.value = true;
   try {
     const body: MockActivateKeyBody = {
-      apiKey: apiKeyInput.value.trim(),
+      apiKey,
       llmModel: llmModel.value.trim(),
       gatewayToken: orNull(gatewayToken.value),
       chatModel: orNull(chatModel.value),
@@ -316,7 +383,7 @@ async function activate() {
       videoGenerationModel: orNull(videoGenDisplay.value),
       providerBaseUrl: orNull(providerBaseUrl.value),
       providerApiType: orNull(providerApiType.value),
-      providerApiKey: apiKeyInput.value.trim(),
+      providerApiKey: apiKey,
       providerApiKeyEnv: orNull(providerApiKeyEnv.value),
     };
     const res = await postMockActivateKey(body);
@@ -324,7 +391,7 @@ async function activate() {
     capabilityStatus.value = String(cap.capabilityStatus || '—');
     chatEnabled.value = !!cap.chatEnabled;
     applyCapabilityToForm(cap);
-    persistApiKeyForCurrentAccount(apiKeyInput.value.trim());
+    persistApiKeyForCurrentAccount(provider, apiKey);
     providerApiKey.value = '';
     deviceUuid.value = getCurrentDeviceUuid();
     const dev = deviceUuid.value.trim();

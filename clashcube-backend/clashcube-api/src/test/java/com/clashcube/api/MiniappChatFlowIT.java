@@ -146,4 +146,71 @@ public class MiniappChatFlowIT {
     assertThat(sse.getBody()).contains("chat_reply");
     assertThat(sse.getBody()).contains("event:done");
   }
+
+  @Test
+  void chatSend_douyinScheduledPublish_requiresRealExecutor() {
+    String base = "http://127.0.0.1:" + port;
+
+    var loginHeaders = new HttpHeaders();
+    loginHeaders.setContentType(MediaType.APPLICATION_JSON);
+    ResponseEntity<Map> login = rest.exchange(
+        base + "/api/auth/login",
+        HttpMethod.POST,
+        new HttpEntity<>(Map.of("openId", "it-douyin-openid", "nickname", "IT"), loginHeaders),
+        Map.class
+    );
+    assertThat(login.getStatusCode().value()).isEqualTo(200);
+    String token = String.valueOf(login.getBody().get("token"));
+    assertThat(token).isNotBlank();
+
+    var auth = new HttpHeaders();
+    auth.setBearerAuth(token);
+    auth.setContentType(MediaType.APPLICATION_JSON);
+
+    ResponseEntity<Map> bind = rest.exchange(
+        base + "/api/device/bind",
+        HttpMethod.POST,
+        new HttpEntity<>(Map.of("deviceUuid", "00:11:22:33:44:66", "deviceName", "it-device-2"), auth),
+        Map.class
+    );
+    assertThat(bind.getStatusCode().value()).isEqualTo(200);
+    assertThat(String.valueOf(bind.getBody().get("code"))).isEqualTo("200");
+
+    ResponseEntity<Map> act = rest.exchange(
+        base + "/api/account/mock/activate-key",
+        HttpMethod.POST,
+        new HttpEntity<>(Map.of("apiKey", "sk-test-1234567890abcd", "llmModel", "moonshot/kimi-k2.5"), auth),
+        Map.class
+    );
+    assertThat(act.getStatusCode().value()).isEqualTo(200);
+    assertThat(String.valueOf(act.getBody().get("code"))).isEqualTo("200");
+
+    ResponseEntity<Map> chatSess = rest.exchange(
+        base + "/api/chat/session/00%3A11%3A22%3A33%3A44%3A66",
+        HttpMethod.GET,
+        new HttpEntity<>(auth),
+        Map.class
+    );
+    assertThat(chatSess.getStatusCode().value()).isEqualTo(200);
+    assertThat(String.valueOf(chatSess.getBody().get("code"))).isEqualTo("200");
+    @SuppressWarnings("unchecked")
+    Map<String, Object> sessData = (Map<String, Object>) chatSess.getBody().get("data");
+    String sessionId = String.valueOf(sessData.get("sessionId"));
+    assertThat(sessionId).isNotBlank();
+
+    ResponseEntity<Map> send = rest.exchange(
+        base + "/api/chat/send",
+        HttpMethod.POST,
+        new HttpEntity<>(Map.of(
+            "deviceUuid", "00:11:22:33:44:66",
+            "text", "请把这个视频上传到抖音并设置定时发布到今晚 8 点",
+            "sessionId", sessionId,
+            "stream", true
+        ), auth),
+        Map.class
+    );
+    assertThat(send.getStatusCode().value()).isEqualTo(200);
+    assertThat(String.valueOf(send.getBody().get("code"))).isEqualTo("409");
+    assertThat(String.valueOf(send.getBody().get("errorCode"))).isEqualTo("CHAT_ACTION_NOT_SUPPORTED");
+  }
 }

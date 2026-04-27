@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -34,6 +35,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RestController
 @RequestMapping("/api/chat")
 public class ChatController {
+  private static final String ACTION_NOT_SUPPORTED_CODE = "CHAT_ACTION_NOT_SUPPORTED";
+
   private final ObjectProvider<JdbcTemplate> jdbcTemplateProvider;
   private final ChatStreamRegistry streamRegistry;
 
@@ -54,6 +57,25 @@ public class ChatController {
       out.add(" ");
     }
     return out;
+  }
+
+  private boolean requiresRealExecutor(String text) {
+    String normalized = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+    if (normalized.isEmpty()) {
+      return false;
+    }
+    boolean mentionsDouyin = normalized.contains("抖音") || normalized.contains("douyin");
+    boolean mentionsPublish =
+        normalized.contains("上传")
+            || normalized.contains("发布")
+            || normalized.contains("publish")
+            || normalized.contains("upload");
+    boolean mentionsSchedule =
+        normalized.contains("定时")
+            || normalized.contains("预约")
+            || normalized.contains("schedule")
+            || normalized.contains("scheduled");
+    return mentionsDouyin && mentionsPublish && mentionsSchedule;
   }
 
   private boolean userOwnsDevice(JdbcTemplate jdbc, long userId, String deviceUuid) {
@@ -122,9 +144,19 @@ public class ChatController {
         : req.sessionId().trim();
     String msgId = UUID.randomUUID().toString();
 
+    if (requiresRealExecutor(req.text())) {
+      return ResponseEntity.ok(ApiResult.fail(
+          409,
+          "当前 /api/chat 为联调模拟链路，未连接真实设备执行器；抖音上传与定时发布并未执行，请切换到真实执行后端后再重试。",
+          ACTION_NOT_SUPPORTED_CODE));
+    }
+
     streamRegistry.ensureQueue(sessionId);
     try {
-      String reply = "（联调模拟）收到：「" + req.text().trim() + "」。这是按后端文档拆分的流式分片。";
+      String reply =
+          "（联调模拟回显）当前 /api/chat 未连接真实设备执行器，下面内容不代表任务已经执行成功：\n"
+              + req.text().trim()
+              + "\n如需执行真实动作，请切换到真实执行后端。";
       List<String> chunks = chunkUtf8(reply, 14);
       streamRegistry.enqueueChunks(sessionId, chunks);
     } catch (RuntimeException e) {
@@ -180,7 +212,7 @@ public class ChatController {
           return;
         }
 
-        // 上一轮 stream 的 finally 会 removeQueue；须在 await 前注册空队列，否则「先连 SSE 再 send」会死等到超时
+        // 先注册空队列，再等待 send 写入，避免“先连 SSE 后 send”时永远等不到队列。
         streamRegistry.ensureQueue(sid);
         emitter.send(SseEmitter.event().name("connected").data("connected"));
 

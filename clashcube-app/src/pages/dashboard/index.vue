@@ -33,11 +33,13 @@
         <text>{{ t('dashboard.loading') }}</text>
       </view>
 
-      <view v-else-if="!devices.length" class="empty_box">
-        <text class="empty_t">{{ t('dashboard.empty_title') }}</text>
-        <text class="empty_hint">{{ t('dashboard.empty_hint') }}</text>
-        <view class="btn_empty" @click="goNetwork">
-          <text>{{ t('dashboard.go_bind') }}</text>
+      <view v-else-if="!devices.length" class="video_empty_shell">
+        <view class="video_empty_card">
+          <text class="video_empty_title">{{ t('dashboard.empty_title') }}</text>
+          <text class="video_empty_hint">{{ t('dashboard.empty_hint') }}</text>
+          <view class="video_empty_btn" @click="goNetwork">
+            <text>{{ t('dashboard.go_bind') }}</text>
+          </view>
         </view>
       </view>
 
@@ -128,9 +130,12 @@ import { useTabPageEnter } from '@/composables/useTabPageEnter';
 import {
   deviceUnbind,
   deviceList,
+  forgetBoundDeviceForCurrentAccount,
+  getCachedDeviceListForCurrentAccount,
   getCurrentDeviceUuid,
   pickDefaultDeviceUuid,
   setCurrentDeviceUuid,
+  setCachedDeviceListForCurrentAccount,
   type DeviceListItem,
 } from '@/api/device';
 import { formatApiFailure } from '@/utils/ApiError';
@@ -188,12 +193,20 @@ async function refresh() {
   listErr.value = '';
   try {
     const items = await deviceList();
-    devices.value = items;
-    pickDefaultDeviceUuid(items);
+    const resolved = items.length ? items : getCachedDeviceListForCurrentAccount();
+    devices.value = resolved;
+    if (items.length) setCachedDeviceListForCurrentAccount(items);
+    pickDefaultDeviceUuid(resolved);
     syncCurrentDeviceUuid();
   } catch (e) {
-    listErr.value = formatApiFailure(e, t('common.loadFailed'));
-    devices.value = [];
+    const cached = getCachedDeviceListForCurrentAccount();
+    if (cached.length) {
+      devices.value = cached;
+      listErr.value = '';
+    } else {
+      listErr.value = formatApiFailure(e, t('common.loadFailed'));
+      devices.value = [];
+    }
     syncCurrentDeviceUuid();
   } finally {
     loading.value = false;
@@ -232,6 +245,7 @@ async function unbindDevice(d: DeviceListItem) {
       deviceUuid: uuid,
       deviceName: d.deviceName || undefined,
     });
+    forgetBoundDeviceForCurrentAccount(uuid);
     await refresh();
     toast('解绑成功');
   } catch (e) {
@@ -380,30 +394,42 @@ async function unbindDevice(d: DeviceListItem) {
   font-size: 14px;
   padding: 24px 0;
 }
-.empty_box {
-  padding: 32px 16px;
+.video_empty_shell {
+  padding-top: 16px;
+}
+.video_empty_card {
+  padding: 30px 18px 24px;
+  border-radius: 24px;
+  background: #ffffff;
+  border: 1px solid #edf1f7;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.05);
   text-align: center;
 }
-.empty_t {
+.video_empty_title {
   display: block;
   font-size: 18px;
   font-weight: 800;
-  color: #0f172a;
+  color: #111827;
 }
-.empty_hint {
+.video_empty_hint {
   display: block;
   margin-top: 8px;
-  font-size: 13px;
-  color: #64748b;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #6b7280;
 }
-.btn_empty {
-  margin-top: 20px;
-  display: inline-block;
-  padding: 14px 28px;
+.video_empty_btn {
+  margin: 18px auto 0;
+  width: 170px;
+  height: 44px;
   border-radius: 16px;
-  background: var(--primary);
-  color: #fff;
+  background: linear-gradient(180deg, #4b68ff 0%, #3559ff 100%);
+  box-shadow: 0 10px 24px rgba(53, 89, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 14px;
   font-weight: 800;
 }
 .device_shell {
